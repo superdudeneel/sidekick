@@ -1,0 +1,8 @@
+pandas
+numpy
+matplotlib
+langchain
+openai
+dotenv
+rich
+prompt-toolkit
