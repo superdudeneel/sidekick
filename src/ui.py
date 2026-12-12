@@ -22,6 +22,14 @@ MUTED = "#565f89"
 
 MAX_TOOL_OUTPUT_LINES = 12
 
+TODO_STYLES = {
+    "done": f"{MUTED} strike",
+    "in_progress": f"bold {ACCENT}",
+    "pending": MUTED,
+}
+
+TODO_MARKS = {"pending": " ", "in_progress": "~", "done": "x"}
+
 
 class UI:
     def __init__(self):
@@ -60,6 +68,9 @@ class UI:
         )
 
     def tool(self, name, args, result):
+        if name == "write_todos" and not str(result).startswith("Error"):
+            return self.todos(args.get("todos") or [])
+
         header = Text.assemble(
             (f"{name} ", f"bold {TOOL}"),
             (self._format_args(args), MUTED),
@@ -68,6 +79,31 @@ class UI:
             Padding(
                 Panel(
                     Group(header, Rule(style=MUTED), self._format_result(result)),
+                    border_style=MUTED,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def todos(self, todos):
+        if not todos:
+            body = Text("todo list cleared", style=MUTED)
+        else:
+            body = Text()
+            for todo in todos:
+                status = todo.get("status", "pending")
+                mark = TODO_MARKS.get(status, " ")
+                if body.plain:
+                    body.append("\n")
+                body.append(f"[{mark}] {todo.get('content', '')}", style=TODO_STYLES.get(status, MUTED))
+
+        self.console.print(
+            Padding(
+                Panel(
+                    body,
+                    title=Text("todos", style=f"bold {TOOL}"),
+                    title_align="left",
                     border_style=MUTED,
                     padding=(0, 1),
                 ),

@@ -2,6 +2,8 @@ import json
 
 from llm import SYSTEM_PROMPT, call_llm
 from tools import TOOLS
+from context import reminder
+from todos import active_form
 from ui import ui
 
 ui.banner()
@@ -18,12 +20,13 @@ while True:
     messages.append({"role": "user", "content": user_input})
 
     while True:
-        with ui.working():
-            message, usage = call_llm(messages)
+        with ui.working(active_form()):
+            message, usage = call_llm(messages + [reminder()])
         messages.append(message.model_dump(exclude_none = True))
 
         if message.content:
             ui.agent(message.content)
+            ui.usage(usage)
 
         if not message.tool_calls:
             break

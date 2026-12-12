@@ -7,7 +7,7 @@ Sidekick is a minimal coding agent. You talk to it in the terminal. It calls an 
 `src/agent.py` keeps one message list for the session. Each turn:
 
 1. Your message is appended.
-2. The model is called with the `bash`, `read_file`, and `read_skills` tools.
+2. The model is called with the tools below. A short reminder is attached for that call only: the time, the current git branch, the todo list, and any files that changed on disk since the agent last read them.
 3. Tool calls run locally and their output goes back to the model.
 4. That repeats until the model replies with no tool calls.
 5. The prompt returns. Ctrl-D or Ctrl-C exits.
@@ -49,17 +49,32 @@ uv run agent.py
 - **Enter** on an empty line does nothing.
 - **Ctrl-D** or **Ctrl-C** exits.
 
-Replies render as markdown. Tool calls show in a panel, truncated after 12 lines. Token usage prints after a round that used tools.
+Replies render as markdown. Tool calls show in a panel, truncated after 12 lines. A `write_todos` update shows as a checklist instead: `[x]` done, `[~]` in progress, `[ ]` pending. While a task is in progress, the spinner uses that task's `activeForm` instead of "thinking". Token usage prints after each model reply.
 
 ## Tools
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
-| `bash` | `command` | Runs a shell command and returns stdout and stderr. |
-| `read_file` | `path` | Returns the contents of a file. |
+| `bash` | `command` | Runs a command in Windows `cmd.exe` and returns stdout and stderr. Times out after 120 seconds. |
+| `read_file` | `path` | Returns the contents of a file. Sidekick remembers when the file was read. |
+| `write_file` | `path`, `content` | Creates a file, or overwrites it. |
+| `str_replace` | `path`, `old_str`, `new_str`, optional `allow_multi_edit` | Replaces exact text. `old_str` must match once, unless `allow_multi_edit` is set. |
 | `read_skills` | `name` | Returns the full text of a skill. |
+| `write_todos` | `todos` | Replaces the whole task list. |
 
 `bash` uses the shell, so it can read and write whatever the process can. Run Sidekick only in a directory you trust.
+
+If a file changes on disk after `read_file`, the next model call includes a reminder to read it again before editing.
+
+## Todos
+
+For a multi-step task the model records a plan with `write_todos`. It sends the full list every time. Each item has:
+
+- `content`, the task in imperative form (`Fix the parser`)
+- `activeForm`, the same task in present continuous (`Fixing the parser`)
+- `status`: `pending`, `in_progress`, or `done`
+
+At most one task may be `in_progress`. A second one is rejected and the previous list stays. An empty list clears the plan. The current list is sent back to the model on later calls so it can keep the plan up to date.
 
 ## Skills
 
@@ -88,7 +103,9 @@ Read the changed files first. Report concrete bugs, then suggest tests.
 ```
 src/agent.py    conversation and tool loop
 src/llm.py      client, system prompt, token usage
-src/tools.py    bash, read_file, read_skills
+src/tools.py    bash, file edits, skills, todos
+src/todos.py    task list
+src/context.py  time, git branch, stale files, todo reminder
 src/skills.py   skill discovery
 src/config.py   model name
 src/ui.py       terminal rendering

@@ -1,13 +1,23 @@
+from context import note_read
 import subprocess
 import os
 
 from skills import read_skill, SKILLS, SKILLS_DIR
 from pathlib import Path
 
-def bash(command):
+from todos import write_todos, TODO_SCHEMA, TODOS
+
+def bash(command, timeout=120):
     """Run a shell command"""
-    result = subprocess.run(command, shell = True, capture_output = True, text = True)
-    return (result.stdout + result.stderr) or "(no output)"
+    try:
+        result = subprocess.run(
+            command, shell=True, capture_output=True,
+            text=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return f"Command timed out after {timeout}s."
+    return ((result.stdout or "") + (result.stderr or "")) or "(no output)"
 
 def write_file(path: str, content: str) -> str:
     """Create a file, or overwrite it if it already exists."""
@@ -36,6 +46,7 @@ def str_replace(path, old_str, new_str, allow_multi_edit=False):
 
 def read_file(path: str) -> str:
     """Read a file and return its contents"""
+    note_read(path)
     with open(path) as f:
         return f.read()
 
@@ -129,6 +140,8 @@ TOOL_SCHEMAS = [
             },
         },
     },
+
+    TODO_SCHEMA,
 ]
 
 TOOLS = {
@@ -137,4 +150,5 @@ TOOLS = {
     "read_skills": read_skill,
     "write_file": write_file,
     "str_replace": str_replace,
+    "write_todos": write_todos
 }
