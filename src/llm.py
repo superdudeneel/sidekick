@@ -4,6 +4,7 @@ import json
 
 from tools import TOOL_SCHEMAS, TOOLS
 import config
+from skills import skills_prompt, SKILLS, SKILLS_DIR
 
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -18,8 +19,16 @@ client = OpenAI(
     api_key = API_KEY
 )
 
-SYSTEM_PROMPT = """You are a coding agent. Your job is to write clean and modular code with no mistakes.
-Use the bash tool to inspect files. After exploration of files return the answer back to the user"""
+SYSTEM_PROMPT = f"""You are a coding agent. Your job is to write clean and modular code with no mistakes.
+Use the bash tool to inspect files. After exploration of files return the answer back to the user
+
+Your current working directory is: {os.getcwd()}
+
+You have skills available. Each one is a set of instructions for a task.
+If a skill matches what the user wants, call read_skill first and follow it.
+
+{skills_prompt()}
+"""
 
 
 def call_llm(messages, tools=None):

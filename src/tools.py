@@ -1,6 +1,8 @@
 import subprocess
 import os
 
+from skills import read_skill, SKILLS, SKILLS_DIR
+
 def bash(command):
     """Run a shell command"""
     result = subprocess.run(command, shell = True, capture_output = True, text = True)
@@ -46,9 +48,27 @@ TOOL_SCHEMAS = [
         }
     }
 },
+{
+    "type": "function",
+    "function": {
+        "name": "read_skills",
+        "description": "Read a skill and return its contents",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "skill name"
+                }
+            },
+            "required": ["name"]
+        }
+    }
+},
 ]
 
 TOOLS = {
     "read_file": read_file,
-    "bash": bash
+    "bash": bash,
+    "read_skills": read_skill
 }
