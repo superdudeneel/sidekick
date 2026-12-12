@@ -1,7 +1,7 @@
 import os
 import subprocess
 from datetime import datetime
-from todos import todos_prompt
+from coding_agent_harness.todos import todos_prompt
 
 
 SEEN = {}

@@ -14,7 +14,7 @@ from rich.panel import Panel
 from rich.rule import Rule
 from rich.text import Text
 
-import prompt
+import coding_agent_harness.prompt as prompt
 
 ACCENT = "#7aa2f7"
 TOOL = "#e0af68"

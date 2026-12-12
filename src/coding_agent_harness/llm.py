@@ -2,14 +2,15 @@ import os
 import subprocess
 import json
 
-from tools import TOOL_SCHEMAS, TOOLS
-import config
-from skills import skills_prompt, SKILLS, SKILLS_DIR
+from coding_agent_harness.tools import TOOL_SCHEMAS, TOOLS
+import coding_agent_harness.config as config
+from coding_agent_harness.skills import skills_prompt, SKILLS, SKILLS_DIR
 
 from openai import OpenAI
 from dotenv import load_dotenv
+from pathlib import Path
 
-load_dotenv(dotenv_path = "../.env")
+load_dotenv(Path.home() / ".sidekick" / ".env")
 
 BASE_URL = os.environ.get("OPENAI_BASE_URL")
 API_KEY = os.environ.get("OPENAI_API_KEY")

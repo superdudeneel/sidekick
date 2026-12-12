@@ -1,11 +1,11 @@
-from context import note_read
+from coding_agent_harness.context import note_read
 import subprocess
 import os
 
-from skills import read_skill, SKILLS, SKILLS_DIR
+from coding_agent_harness.skills import read_skill, SKILLS, SKILLS_DIR
 from pathlib import Path
 
-from todos import write_todos, TODO_SCHEMA, TODOS
+from coding_agent_harness.todos import write_todos, TODO_SCHEMA, TODOS
 
 def bash(command, timeout=120):
     """Run a shell command"""
