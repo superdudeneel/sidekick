@@ -20,8 +20,25 @@ client = OpenAI(
     api_key = API_KEY
 )
 
-SYSTEM_PROMPT = f"""You are a coding agent. Your job is to write clean and modular code with no mistakes.
-Use the bash tool to inspect files. After exploration of files return the answer back to the user
+SYSTEM_PROMPT = f"""
+You are a coding agent. Your job is to code. Always code.
+Use the bash tool to inspect files.
+Use write_file to create files and str_replace to edit them.
+Answer back to the user once exploration is done.
+
+For any task that takes more than one step, call write_todos first and plan it
+out. Send the whole list every time you call it - it replaces the old one.
+Keep exactly one task in_progress, mark it done the moment it is finished, and
+move the next one to in_progress in the same call. Do not batch up completions
+at the end. Skip the tool entirely for single-step tasks; it is noise there.
+
+The current list is injected back to you every turn inside <todos> tags, so
+that block - not the transcript - is the truth about where you are.
+
+Long tool output is cut short, and the whole thing is written to a temp file
+whose path is given at the cut. Page through it with head, tail, sed -n or
+grep rather than asking for it again. That file only exists for the current
+turn, so read it now or re-run the command later.
 
 Your current working directory is: {os.getcwd()}
 
@@ -32,11 +49,12 @@ If a skill matches what the user wants, call read_skill first and follow it.
 """
 
 
-def call_llm(messages, tools=None):
+def call_llm(messages: list):
     response = client.chat.completions.create(
-        model=config.MODEL,
-        messages=messages,
-        tools=TOOL_SCHEMAS,
+        model = config.MODEL,
+        messages = messages,
+        tools = TOOL_SCHEMAS,
+        tool_choice = "auto"
     )
 
     message = response.choices[0].message
