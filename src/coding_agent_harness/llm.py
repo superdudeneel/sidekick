@@ -49,11 +49,11 @@ If a skill matches what the user wants, call read_skill first and follow it.
 """
 
 
-def call_llm(messages: list):
+def call_llm(messages: list, tools = None):
     response = client.chat.completions.create(
         model = config.MODEL,
         messages = messages,
-        tools = TOOL_SCHEMAS,
+        tools = tools or TOOL_SCHEMAS,
         tool_choice = "auto"
     )
 

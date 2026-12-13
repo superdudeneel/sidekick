@@ -66,7 +66,7 @@ def task(description: str) -> str:
         fit(messages)
 
         with ui.working("Subagent Exploring..."):
-            message, usage = call_llm(messages)
+            message, usage = call_llm(messages, allowed_tools)
 
         messages.append(message.model_dump(exclude_none = True))
         ui.usage(usage)
