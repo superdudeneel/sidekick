@@ -1,3 +1,4 @@
+from coding_agent_harness.subagent import TASK_SCHEMA, task
 from coding_agent_harness.context import note_read
 import subprocess
 import os
@@ -142,6 +143,7 @@ TOOL_SCHEMAS = [
     },
 
     TODO_SCHEMA,
+    TASK_SCHEMA
 ]
 
 TOOLS = {
@@ -150,5 +152,6 @@ TOOLS = {
     "read_skills": read_skill,
     "write_file": write_file,
     "str_replace": str_replace,
-    "write_todos": write_todos
+    "write_todos": write_todos,
+    "task": task
 }

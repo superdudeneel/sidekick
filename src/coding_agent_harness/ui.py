@@ -184,5 +184,20 @@ class UI:
             body.append(f"\n… {hidden} more lines", style=f"italic {TOOL}")
         return body
 
+    def subagent(self, description):
+        """Shown to you, never to the main agent - it only gets the report."""
+        self.console.print(
+            Padding(
+                Panel(
+                    Text(description.strip(), style=MUTED),
+                    title=Text("subagent · own context", style=f"bold {ACCENT}"),
+                    title_align="left",
+                    border_style=ACCENT,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 4),
+            )
+        )
+
 
 ui = UI()
