@@ -118,6 +118,49 @@ class UI:
         ):
             yield
 
+    def note(self, text):
+        self.console.print(Padding(Text(text, style=MUTED), (1, 0, 0, 2)))
+
+    def capped(self, kept, total, path=None):
+        text = f"capped · {kept:,} of {total:,} chars"
+        if path:
+            text += f" · spilled to {path}"
+        else:
+            text += " · rest could not be saved"
+        self.note(text)
+
+    def stripped(self, count):
+        if count:
+            noun = "tool result" if count == 1 else "tool results"
+            self.note(f"stripped · {count} {noun}")
+
+    def cleared(self, count):
+        if count:
+            noun = "spilled file" if count == 1 else "spilled files"
+            self.note(f"cleared · {count} {noun}")
+
+    def compacted(self, before, messages):
+        summary = next(
+            (m["content"] for m in messages if "<summary>" in (m.get("content") or "")),
+            "",
+        )
+        body = summary.replace("<summary>", "").replace("</summary>", "").strip()
+        self.console.print(
+            Padding(
+                Panel(
+                    Markdown(body or "Compacted."),
+                    title=Text(
+                        f"compacted · {before} → {len(messages)} messages",
+                        style=f"bold {TOOL}",
+                    ),
+                    title_align="left",
+                    border_style=TOOL,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
     def usage(self, stats):
         parts = " · ".join(
             f"{value:,} {key.replace('_tokens', '')}"

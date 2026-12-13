@@ -1,3 +1,5 @@
+from coding_agent_harness.compact import compact, needed
+from coding_agent_harness import history
 import json
 
 from coding_agent_harness.llm import SYSTEM_PROMPT, call_llm
@@ -8,9 +10,8 @@ from coding_agent_harness.ui import ui
 
 ui.banner()
 
-messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-
 def main():
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     while True:
         user_input = ui.ask()
         if user_input is None:
@@ -37,10 +38,29 @@ def main():
                 result = TOOLS[tool_call.function.name](**args)
                 ui.tool(tool_call.function.name, args, result)
 
+                spills_before = len(history.SPILLS)
+                stored = history.cap(result)
+                if stored != result:
+                    path = history.SPILLS[-1] if len(history.SPILLS) > spills_before else None
+                    ui.capped(min(len(result), history.CAP), len(result), path)
+
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tool_call.id,
-                    "content": result
+                    "content": stored
                 })
 
             ui.usage(usage)
+
+        spilled = len(history.SPILLS)
+        history.sweep()
+        ui.cleared(spilled)
+        ui.stripped(history.strip(messages))
+
+        if needed(usage):
+            before = len(messages)
+            with ui.working("compacting"):
+                compacted = compact(messages)
+            if compacted is not messages:
+                ui.compacted(before, compacted)
+                messages = compacted
