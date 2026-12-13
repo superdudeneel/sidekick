@@ -16,3 +16,5 @@ wheels/
 env
 environments
 
+.idea/
+

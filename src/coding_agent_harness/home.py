@@ -31,5 +31,5 @@ def from_argv():
 
 
 HOME = Path(
-    from_argv() or os.environ.get("NEURALCODE_HOME") or Path.home() / ".agents"
+    from_argv() or os.environ.get("NEURALCODE_HOME") or Path.home() / ".sidekick"
 ).expanduser().resolve()
