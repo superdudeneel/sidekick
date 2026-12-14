@@ -31,6 +31,16 @@ def body_of(text: str) -> str:
             return parts[2].strip()
     return text.strip()
 
+def normalize_globs(raw) -> list[str]:  # splitting paths on comma's
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        raw = raw.split(",")          # "a, b, c" -> ["a", " b", " c"]
+    return [
+        str(g).strip().replace("\\", "/")
+        for g in raw
+        if str(g).strip()
+    ]
 
 def find_rules() -> dict:
     rules = {}
@@ -39,25 +49,22 @@ def find_rules() -> dict:
     for path in RULES_DIR.glob("*.md"):
         text = path.read_text(encoding="utf-8")
         meta = parse_frontmatter(text)
-        if not meta or "name" not in meta:
+        if not meta:
             continue
-        raw = meta.get("globs") or []
-        if isinstance(raw, str):
-            raw = [raw]
-        globs = [str(g).strip().replace("\\", "/") for g in raw if str(g).strip()]
+        
+        name = meta.get("name") or path.stem
         description = " ".join(str(meta.get("description") or "").split())
-        rules.setdefault(meta["name"], {
+        rules.setdefault(name, {
             "description": description,
             "path": path,
             "body": body_of(text),
             "alwaysApply": bool(meta.get("alwaysApply")),
-            "globs": globs,
+            "globs": normalize_globs(meta.get("globs")),
         })
     return rules
 
 
 RULES = find_rules()
-
 
 def always_rules_prompt():
     return "\n\n".join(
