@@ -120,7 +120,7 @@ TOOL_SCHEMAS = [
             "required": ["name"]
         }
     }
-}
+},
 {
         "type": "function",
         "function": {
