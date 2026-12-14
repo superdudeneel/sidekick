@@ -7,6 +7,7 @@ import coding_agent_harness.config as config
 from coding_agent_harness.skills import skills_prompt, SKILLS, SKILLS_DIR
 from coding_agent_harness.agents_md import load_rules
 from coding_agent_harness.rules import rules_prompt
+from coding_agent_harness.permissions import workspace_root
 
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -37,12 +38,18 @@ at the end. Skip the tool entirely for single-step tasks; it is noise there.
 The current list is injected back to you every turn inside <todos> tags, so
 that block - not the transcript - is the truth about where you are.
 
-Long tool output is cut short, and the whole thing is written to a temp file
-whose path is given at the cut. Page through it with head, tail, sed -n or
-grep rather than asking for it again. That file only exists for the current
-turn, so read it now or re-run the command later.
+Long tool output is cut short, and the whole thing is written under
+`.sidekick/tmp/` in the workspace. The path is given at the cut. Page through
+it with head, tail, sed -n or grep rather than asking for it again. That file
+only exists for the current turn, so read it now or re-run the command later.
 
-Your current working directory is: {os.getcwd()}
+Your current working directory is: {workspace_root()}
+
+read_file, write_file, and str_replace only work inside that directory.
+A path that leaves it, via .., an absolute path, or a symlink, is rejected.
+read_skill may also read `.sidekick/skills/` in the workspace and
+`~/.sidekick/skills/`. bash starts in this directory, but it is not sandboxed:
+a command can still read or write anything the process can.
 
 {load_rules()}
 

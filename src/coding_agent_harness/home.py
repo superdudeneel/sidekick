@@ -36,10 +36,11 @@ HOME = Path(
 
 
 def project_root() -> Path:
-    """The project sidekick was launched in, not the directory this package lives in.
+    """The workspace for this session, not the directory this package lives in.
 
-    Walk up from the working directory. A `.sidekick` folder or an `AGENTS.md`
-    marks the root. `~/.sidekick` does not: that is the global config. Otherwise
-    the git root, otherwise the working directory itself.
+    `SIDEKICK_WORKSPACE` when set, otherwise the working directory at launch.
+    Rules, `AGENTS.md`, and project skills are read from here.
     """
-    return Path.cwd()
+    from coding_agent_harness.permissions import workspace_root
+
+    return workspace_root()

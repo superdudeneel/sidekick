@@ -3,8 +3,8 @@
 Three mechanisms, cheapest first. Only the first two live here; the expensive
 one is compact.py.
 
-1. cap    - a fresh tool result is trimmed and the full text parked in a temp
-            file the agent can page through. Free: the decision is made once,
+1. cap    - a fresh tool result is trimmed and the full text parked under
+            `.sidekick/tmp/` in the workspace. Free: the decision is made once,
             when the result is created, so it never edits the prefix.
 2. strip  - once a turn is over, its tool results shrink to a stub. The edit
             lands at the tail, right before the next user message, so the
@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 
 from . import config
+from .permissions import workspace_root
 
 CAP = 10_000  # chars of a fresh tool result the agent sees inline
 STUB = 300  # chars kept once the turn that produced it is over
@@ -34,10 +35,18 @@ SPILLS = []  # temp files belonging to the current turn
 # ------------------------------------------------------------------- 1. cap
 
 
+def spill_dir() -> Path:
+    """Temp directory for this turn's spill files, inside the workspace."""
+    directory = workspace_root() / ".sidekick" / "tmp"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
 def spill(text):
     """Park the full output on disk for the rest of this turn."""
     handle = tempfile.NamedTemporaryFile(
-        mode="w", prefix="neuralcode-", suffix=".txt", delete=False
+        mode="w", prefix="neuralcode-", suffix=".txt", delete=False,
+        dir=spill_dir(),
     )
     handle.write(text)
     handle.close()
