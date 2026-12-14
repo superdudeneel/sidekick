@@ -1,16 +1,21 @@
 from pathlib import Path
 import yaml
 
-def project_root() -> Path:
-    """Walk up from this file until we find a .sidekick directory."""
-    for parent in Path(__file__).resolve().parents:
-        if (parent / ".sidekick").is_dir():
-            return parent
-    return Path.cwd()
+from coding_agent_harness.home import project_root
 
 ROOT_DIR = project_root()
 
 AGENTS_MD_DIR = ROOT_DIR
+
+def status():
+    path = AGENTS_MD_DIR / "AGENTS.md"
+    if not path.is_file():
+        return "not found"
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return "empty"
+    return "loaded"
+
 
 def load_rules():
     rules = []

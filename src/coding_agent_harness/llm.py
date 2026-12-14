@@ -5,8 +5,8 @@ import json
 from coding_agent_harness.tools import TOOL_SCHEMAS, TOOLS
 import coding_agent_harness.config as config
 from coding_agent_harness.skills import skills_prompt, SKILLS, SKILLS_DIR
-from coding_agent_harness.agent_md import load_rules
-from coding_agent_harness.rules import always_rules_prompt, notalways_rules_prompt
+from coding_agent_harness.agents_md import load_rules
+from coding_agent_harness.rules import rules_prompt
 
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -47,11 +47,7 @@ Your current working directory is: {os.getcwd()}
 {load_rules()}
 
 
-You also have specialized rules that are to be applied always:
-{always_rules_prompt()}
-
-You also have some other rules that are to be applied when the path you are exploring matches
-{notalways_rules_prompt()}
+{rules_prompt()}
 
 You have skills available. Each one is a set of instructions for a task.
 If a skill matches what the user wants, call read_skill first and follow it.

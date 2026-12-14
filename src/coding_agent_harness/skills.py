@@ -1,12 +1,7 @@
 from pathlib import Path
 import yaml
 
-def project_root() -> Path:
-    """Walk up from this file until we find a .sidekick directory."""
-    for parent in Path(__file__).resolve().parents:
-        if (parent / ".sidekick").is_dir():
-            return parent
-    return Path.cwd()
+from coding_agent_harness.home import project_root
 
 SKILLS_DIR = [
     project_root() / ".sidekick" / "skills",

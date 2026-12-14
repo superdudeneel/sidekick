@@ -1,17 +1,13 @@
-import os
 import yaml
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-def project_root():
-    """Walk up from this file until we find a .sidekick directory."""
-    for parent in Path(__file__).resolve().parents:
-        if (parent / ".sidekick").is_dir():
-            return parent
-    return Path.cwd()
+from coding_agent_harness.home import project_root
+
 
 ROOT_DIR = project_root()
 
 RULES_DIR = ROOT_DIR / ".sidekick" / "rules"
+
 
 def parse_frontmatter(text: str) -> dict | None:
     """Return the YAML frontmatter as a dict, or None if absent/invalid."""
@@ -26,31 +22,106 @@ def parse_frontmatter(text: str) -> dict | None:
         return None
     return meta if isinstance(meta, dict) else None
 
+
+def body_of(text: str) -> str:
+    """The instruction text, without the frontmatter."""
+    if text.startswith("---"):
+        parts = text.split("---", 2)
+        if len(parts) >= 3:
+            return parts[2].strip()
+    return text.strip()
+
+
 def find_rules() -> dict:
     rules = {}
+    if not RULES_DIR.is_dir():
+        return rules
     for path in RULES_DIR.glob("*.md"):
-        meta = parse_frontmatter(path.read_text(encoding = "utf-8"))
-        if not meta:
+        text = path.read_text(encoding="utf-8")
+        meta = parse_frontmatter(text)
+        if not meta or "name" not in meta:
             continue
-        name = meta["name"]
-        description = " ".join(str(meta["description"]).split())
-        alwaysApply = meta["alwaysApply"]
-        rules.setdefault(name, 
-        {"description": description, "path": path, "content": path.read_text(encoding = "utf-8"), "alwaysApply": alwaysApply})
-        
+        raw = meta.get("globs") or []
+        if isinstance(raw, str):
+            raw = [raw]
+        globs = [str(g).strip().replace("\\", "/") for g in raw if str(g).strip()]
+        description = " ".join(str(meta.get("description") or "").split())
+        rules.setdefault(meta["name"], {
+            "description": description,
+            "path": path,
+            "body": body_of(text),
+            "alwaysApply": bool(meta.get("alwaysApply")),
+            "globs": globs,
+        })
     return rules
+
 
 RULES = find_rules()
 
+
 def always_rules_prompt():
-    return "\n".join(f"{r["content"]}" for name, r in RULES.items() if r["alwaysApply"] == True)
+    return "\n\n".join(
+        r["body"] for r in RULES.values() if r["alwaysApply"] and r["body"]
+    )
 
-def notalways_rules_prompt():
-    return "\n".join(f"{name}: {r["description"]}" for name, r in RULES.items() if r["alwaysApply"] == False)
+def rules_prompt():
+    """The rules section of the system prompt. Path rules are not inlined here."""
+    parts = []
+    always = always_rules_prompt()
+    if always:
+        parts.append("Follow these rules on every task:\n\n" + always)
+    if any(r["globs"] and not r["alwaysApply"] for r in RULES.values()):
+        parts.append(
+            "When you read or edit a file, rules for that path are added on the "
+            "next turn inside <rules>. Follow them."
+        )
+    return "\n\n".join(parts)
 
-def read_rule(name):
-    if name not in RULES:
-        return f"No rule named: {name}"
+def hits(path, pattern):
+    """True when `path` is inside the project and matches a rule glob.
 
-    content = RULES[name]["content"]
-    return f"{name} skill has the following content: {content}"
+    Globs are project-relative (`src/**/*.py`). full_match is required:
+    Path.match compares from the right and misses a `**` in the middle, so
+    `src/**/*.py` would never attach.
+    """
+    try:
+        rel = Path(path).resolve().relative_to(ROOT_DIR).as_posix()
+    except ValueError:
+        return False
+    return PurePosixPath(rel.casefold()).full_match(pattern.casefold())
+
+
+def catalog():
+    """One line per rule for the startup banner. Always-on first, then globs."""
+    always = [f"always · {name}" for name, rule in RULES.items() if rule["alwaysApply"]]
+    globs = [
+        f"{name} · {', '.join(rule['globs'])}"
+        for name, rule in RULES.items()
+        if rule["globs"] and not rule["alwaysApply"]
+    ]
+    return always + globs
+
+
+def active(paths):
+    """Names of glob rules that match a path opened during this turn."""
+    names = []
+    for path in paths:
+        for name, rule in RULES.items():
+            if name in names or rule["alwaysApply"] or not rule["globs"]:
+                continue
+            if any(hits(path, glob) for glob in rule["globs"]):
+                names.append(name)
+    return names
+
+
+def rules_note(paths):
+    """Bodies of glob rules that match a path the agent has actually opened."""
+    names = active(paths)
+    if not names:
+        return ""
+    blocks = [f'<rule name="{name}">\n{RULES[name]["body"]}\n</rule>' for name in names]
+    return (
+        "\n<rules>\nThese rules apply to files you have read or edited. Follow them.\n"
+        + "\n".join(blocks)
+        + "\n</rules>"
+    )

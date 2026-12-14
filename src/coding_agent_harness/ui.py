@@ -118,6 +118,19 @@ class UI:
         ):
             yield
 
+    def startup(self, lines):
+        """AGENTS.md and the rule catalog, once, under the banner."""
+        if not lines:
+            return
+        self.console.print(Padding(Text("\n".join(lines), style=MUTED), (1, 0, 0, 2)))
+
+    def rules(self, names):
+        """Path rules that just attached for this turn."""
+        if not names:
+            return
+        noun = "rule" if len(names) == 1 else "rules"
+        self.note(f"{noun} · {', '.join(names)}")
+
     def note(self, text):
         self.console.print(Padding(Text(text, style=MUTED), (1, 0, 0, 2)))
 

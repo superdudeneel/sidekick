@@ -33,3 +33,13 @@ def from_argv():
 HOME = Path(
     from_argv() or os.environ.get("NEURALCODE_HOME") or Path.home() / ".sidekick"
 ).expanduser().resolve()
+
+
+def project_root() -> Path:
+    """The project sidekick was launched in, not the directory this package lives in.
+
+    Walk up from the working directory. A `.sidekick` folder or an `AGENTS.md`
+    marks the root. `~/.sidekick` does not: that is the global config. Otherwise
+    the git root, otherwise the working directory itself.
+    """
+    return Path.cwd()

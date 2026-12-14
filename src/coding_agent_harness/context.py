@@ -1,13 +1,22 @@
 import os
 import subprocess
 from datetime import datetime
+from pathlib import Path
+
+from coding_agent_harness.rules import rules_note
 from coding_agent_harness.todos import todos_prompt
 
 
 SEEN = {}
+TOUCHED = []
 
 def note_read(path):
     SEEN[path] = os.path.getmtime(path)
+
+def note_path(path):
+    resolved = str(Path(path).resolve())
+    if resolved not in TOUCHED:
+        TOUCHED.append(resolved)
 
 def stale_files():
     return [p for p, mtime in SEEN.items() if os.path.getmtime(p) != mtime]
@@ -30,7 +39,7 @@ def reminder():
             "<env>\n"
             f"time: {datetime.now():%Y-%m-%d %H:%M}\n"
             f"git branch: {git_branch()}\n"
-            "</env>" + stale_note() + todos_note()
+            "</env>" + stale_note() + todos_note() + rules_note(TOUCHED)
         ),
     }
 

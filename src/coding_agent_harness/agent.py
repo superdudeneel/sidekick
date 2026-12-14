@@ -4,11 +4,18 @@ import json
 
 from coding_agent_harness.llm import SYSTEM_PROMPT, call_llm
 from coding_agent_harness.tools import TOOLS
+from coding_agent_harness.agents_md import status as agents_status
 from coding_agent_harness.context import reminder
+from coding_agent_harness.rules import active, catalog
 from coding_agent_harness.todos import active_form
 from coding_agent_harness.ui import ui
+from coding_agent_harness.context import TOUCHED
 
 ui.banner()
+ui.startup([
+    f"AGENTS.md · {agents_status()}",
+    *(catalog() or ["rules · none"]),
+])
 
 def main():
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -20,6 +27,8 @@ def main():
             continue
 
         messages.append({"role": "user", "content": user_input})
+        TOUCHED.clear()
+        announced = set()
 
         while True:
             with ui.working(active_form()):
@@ -49,6 +58,10 @@ def main():
                     "tool_call_id": tool_call.id,
                     "content": stored
                 })
+
+            fresh = [name for name in active(TOUCHED) if name not in announced]
+            announced.update(fresh)
+            ui.rules(fresh)
 
             ui.usage(usage)
 

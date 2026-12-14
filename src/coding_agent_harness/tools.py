@@ -7,7 +7,7 @@ from coding_agent_harness.skills import read_skill, SKILLS, SKILLS_DIR
 from pathlib import Path
 
 from coding_agent_harness.todos import write_todos, TODO_SCHEMA, TODOS
-from coding_agent_harness.rules import read_rule
+from coding_agent_harness.context import note_path
 
 def bash(command, timeout=120):
     """Run a shell command"""
@@ -25,12 +25,14 @@ def write_file(path: str, content: str) -> str:
     """Create a file, or overwrite it if it already exists."""
     with open(path, "w") as f:
         f.write(content)
+    note_path(path)
     return f"Wrote {path}"
 
 def str_replace(path, old_str, new_str, allow_multi_edit=False):
     """Swap exact text in a file. old_str must match exactly once."""
     with open(path) as f:
         content = f.read()
+    note_path(path)
 
     count = content.count(old_str)
     if count == 0:
@@ -48,9 +50,11 @@ def str_replace(path, old_str, new_str, allow_multi_edit=False):
 
 def read_file(path: str) -> str:
     """Read a file and return its contents"""
-    note_read(path)
     with open(path) as f:
-        return f.read()
+        content = f.read()
+    note_path(path)
+    note_read(path)
+    return content
 
 TOOL_SCHEMAS = [
 {
@@ -98,23 +102,6 @@ TOOL_SCHEMAS = [
                 "name": {
                     "type": "string",
                     "description": "skill name"
-                }
-            },
-            "required": ["name"]
-        }
-    }
-},
-{
-    "type": "function",
-    "function": {
-        "name": "read_rule",
-        "description": "Read a rule and return its contents when the path matches",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "name": {
-                    "type": "string",
-                    "description": "rule name"
                 }
             },
             "required": ["name"]
@@ -172,5 +159,4 @@ TOOLS = {
     "str_replace": str_replace,
     "write_todos": write_todos,
     "task": task,
-    "read_rule": read_rule
 }
