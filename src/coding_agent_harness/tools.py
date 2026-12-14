@@ -7,6 +7,7 @@ from coding_agent_harness.skills import read_skill, SKILLS, SKILLS_DIR
 from pathlib import Path
 
 from coding_agent_harness.todos import write_todos, TODO_SCHEMA, TODOS
+from coding_agent_harness.rules import read_rule
 
 def bash(command, timeout=120):
     """Run a shell command"""
@@ -89,7 +90,7 @@ TOOL_SCHEMAS = [
 {
     "type": "function",
     "function": {
-        "name": "read_skills",
+        "name": "read_skill",
         "description": "Read a skill and return its contents",
         "parameters": {
             "type": "object",
@@ -103,6 +104,23 @@ TOOL_SCHEMAS = [
         }
     }
 },
+{
+    "type": "function",
+    "function": {
+        "name": "read_rule",
+        "description": "Read a rule and return its contents when the path matches",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "rule name"
+                }
+            },
+            "required": ["name"]
+        }
+    }
+}
 {
         "type": "function",
         "function": {
@@ -149,9 +167,10 @@ TOOL_SCHEMAS = [
 TOOLS = {
     "read_file": read_file,
     "bash": bash,
-    "read_skills": read_skill,
+    "read_skill": read_skill,
     "write_file": write_file,
     "str_replace": str_replace,
     "write_todos": write_todos,
-    "task": task
+    "task": task,
+    "read_rule": read_rule
 }
