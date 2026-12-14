@@ -1,5 +1,6 @@
 import json
-import os
+
+from coding_agent_harness.permissions import workspace_root
 
 WITHHELD = {"write_todos", "write_file", "str_replace"}
 
@@ -13,8 +14,10 @@ You cannot see the conversation that spawned you, and the lead agent cannot
 see anything you do here. Only your final message crosses back, so it has to
 stand on its own.
 
-You are working in {os.getcwd()}. Search inside it. Never search from / or
-from the home directory - that scans the whole machine and will time out.
+You are working in {workspace_root()}. Search inside it. File tools reject
+paths outside that directory. Never search from / or from the home directory
+- that scans the whole machine and will time out. bash starts there but is
+not sandboxed.
 
 How to work:
 - Use bash, read_file and read_skill to find out what is actually true.

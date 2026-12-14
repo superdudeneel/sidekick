@@ -2,7 +2,7 @@
 
 Sidekick is a minimal coding agent. You talk to it in the terminal. It calls an OpenAI-compatible model, runs tools until the model is done, then waits for the next message in the same conversation.
 
-The project is the directory you start it in. Rules, `AGENTS.md`, and project skills are read from that directory, not from the directory this package lives in.
+The project is the directory you start it in. Set `SIDEKICK_WORKSPACE` before you start Sidekick to use a different directory (an absolute path, or one relative to where you start the process). Rules, `AGENTS.md`, and project skills are read from that directory, not from the directory this package lives in.
 
 ## How it works
 
@@ -16,7 +16,7 @@ The project is the directory you start it in. Rules, `AGENTS.md`, and project sk
 
 The model name and context limits are in `src/coding_agent_harness/config.py`. The system prompt includes the working directory, `AGENTS.md`, always-on rules, and the skill list.
 
-Long tool output is cut at 10,000 characters. The rest is written to a temp file for the rest of that turn, then deleted. After the turn, tool results shrink to a short stub. If the prompt is still past 85% of the context window, the older part of the transcript is replaced with a summary and a recent tail is kept.
+Long tool output is cut at 10,000 characters. The rest is written under `.sidekick/tmp/` in the workspace for the rest of that turn, then deleted. After the turn, tool results shrink to a short stub. If the prompt is still past 85% of the context window, the older part of the transcript is replaced with a summary and a recent tail is kept.
 
 ## Setup
 
@@ -57,25 +57,33 @@ Replies render as markdown. Tool calls show in a panel, truncated after 12 lines
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
-| `bash` | `command` | Runs a command in Windows `cmd.exe` and returns stdout and stderr. Times out after 120 seconds. |
-| `read_file` | `path` | Returns the contents of a file. Sidekick remembers when the file was read, and records the path for rule matching. |
-| `write_file` | `path`, `content` | Creates a file, or overwrites it. Records the path after the write succeeds. |
-| `str_replace` | `path`, `old_str`, `new_str`, optional `allow_multi_edit` | Replaces exact text. `old_str` must match once, unless `allow_multi_edit` is set. Records the path after the file is read. |
+| `bash` | `command` | Runs a command in Windows `cmd.exe` with the working directory set to the workspace, and returns stdout and stderr. Times out after 120 seconds. Not sandboxed: see below. |
+| `read_file` | `path` | Returns the contents of a file inside the workspace (or a skill directory). Sidekick remembers when the file was read, and records the path for rule matching. |
+| `write_file` | `path`, `content` | Creates a file inside the workspace, or overwrites it. Records the path after the write succeeds. |
+| `str_replace` | `path`, `old_str`, `new_str`, optional `allow_multi_edit` | Replaces exact text in a file inside the workspace. `old_str` must match once, unless `allow_multi_edit` is set. Records the path after the file is read. |
 | `read_skill` | `name` | Returns the full text of a skill. |
 | `write_todos` | `todos` | Replaces the whole task list. |
 | `task` | `description` | Asks a fresh subagent one exploration question. It can read and run commands. It cannot edit. Only its final report comes back. It stops after 10 turns. |
 
-`bash` uses the shell, so it can read and write whatever the process can. Run Sidekick only in a directory you trust.
+## Workspace sandbox
+
+`read_file`, `write_file`, and `str_replace` resolve every path against the workspace and refuse anything that lands outside it. Relative paths start at the workspace root. `..`, absolute paths, and symlinks are resolved first, so a link inside the workspace whose target is outside it is rejected. The tool returns `Error: path is outside workspace: <resolved path>` and does not open the file.
+
+`read_file` and `read_skill` may also read files under `.sidekick/skills/` in the workspace and `~/.sidekick/skills/` in your home directory. A skill file that resolves outside those directories is ignored. Writes stay inside the workspace, including for skills that live under your home directory.
+
+`bash` starts in the workspace. It is not sandboxed: the shell can still read and write any path the process can access, including by absolute path. There is no command filter. Run Sidekick only in a directory you trust with that access.
+
+Spill files for trimmed tool output are created in `.sidekick/tmp/` inside the workspace and removed at the end of the turn.
 
 If a file changes on disk after `read_file`, the next model call includes a reminder to read it again before editing.
 
 ## AGENTS.md
 
-`AGENTS.md` in the directory you launch from is copied into the system prompt as persistent project instructions. The startup line reports `loaded`, `empty`, or `not found`.
+`AGENTS.md` in the workspace is copied into the system prompt as persistent project instructions. The startup line reports `loaded`, `empty`, or `not found`.
 
 ## Rules
 
-Rules are markdown files in `.sidekick/rules/` of the directory you launch from. Each file has YAML frontmatter. The body, not the frontmatter, is what the model sees.
+Rules are markdown files in `.sidekick/rules/` of the workspace. Each file has YAML frontmatter. The body, not the frontmatter, is what the model sees.
 
 ```markdown
 ---
@@ -94,7 +102,7 @@ Keep modules small.
 | `alwaysApply: true` | Every turn, in the system prompt. |
 | `globs`, and `alwaysApply` omitted or false | After `read_file`, `write_file`, or `str_replace` opens a matching file. The body is added on the next model call inside `<rules>`, and only for the rest of this user turn. |
 
-Globs are relative to the launch directory and use forward slashes. `**` matches any number of directories, including none. A file outside that directory matches nothing.
+Globs are relative to the workspace and use forward slashes. `**` matches any number of directories, including none. A file outside that directory matches nothing.
 
 A rule file with no `name` is skipped.
 
@@ -112,7 +120,7 @@ At most one task may be `in_progress`. A second one is rejected and the previous
 
 A skill is a `SKILL.md` file with YAML frontmatter. Sidekick loads every skill it finds in:
 
-- `.sidekick/skills/` in the directory you launch from
+- `.sidekick/skills/` in the workspace
 - `~/.sidekick/skills/` in your home directory
 
 The project copy wins when both define the same name.
@@ -146,6 +154,7 @@ src/coding_agent_harness/agents_md.py  AGENTS.md
 src/coding_agent_harness/skills.py     skill discovery
 src/coding_agent_harness/home.py       ~/.sidekick and the launch directory
 src/coding_agent_harness/history.py    cap, strip, and drop tool output
+src/coding_agent_harness/permissions.py workspace root and path checks
 src/coding_agent_harness/compact.py    summarize the transcript when it is too long
 src/coding_agent_harness/config.py     model name and context limits
 src/coding_agent_harness/ui.py         terminal rendering

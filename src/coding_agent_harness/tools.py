@@ -1,38 +1,59 @@
 from coding_agent_harness.subagent import TASK_SCHEMA, task
 from coding_agent_harness.context import note_read
 import subprocess
-import os
 
-from coding_agent_harness.skills import read_skill, SKILLS, SKILLS_DIR
+from coding_agent_harness.skills import read_skill, SKILLS, SKILLS_DIR, is_skill_path
 from pathlib import Path
 
 from coding_agent_harness.todos import write_todos, TODO_SCHEMA, TODOS
 from coding_agent_harness.context import note_path
+from coding_agent_harness.permissions import (
+    WorkspaceBoundaryError,
+    resolve_in_workspace,
+    workspace_root,
+)
 
 def bash(command, timeout=120):
-    """Run a shell command"""
+    """Run a shell command with its working directory locked to the workspace.
+
+    This does not sandbox the command. The shell can still read and write any
+    path the process can access.
+    """
     try:
         result = subprocess.run(
             command, shell=True, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             stdin=subprocess.DEVNULL, timeout=timeout,
+            cwd=workspace_root(),
         )
     except subprocess.TimeoutExpired:
         return f"Command timed out after {timeout}s."
     return ((result.stdout or "") + (result.stderr or "")) or "(no output)"
 
+def _writable(path: str) -> Path | str:
+    try:
+        return resolve_in_workspace(path)
+    except WorkspaceBoundaryError as error:
+        return str(error)
+
 def write_file(path: str, content: str) -> str:
     """Create a file, or overwrite it if it already exists."""
-    with open(path, "w") as f:
+    target = _writable(path)
+    if isinstance(target, str):
+        return target
+    with open(target, "w") as f:
         f.write(content)
-    note_path(path)
+    note_path(str(target))
     return f"Wrote {path}"
 
 def str_replace(path, old_str, new_str, allow_multi_edit=False):
     """Swap exact text in a file. old_str must match exactly once."""
-    with open(path) as f:
+    target = _writable(path)
+    if isinstance(target, str):
+        return target
+    with open(target) as f:
         content = f.read()
-    note_path(path)
+    note_path(str(target))
 
     count = content.count(old_str)
     if count == 0:
@@ -44,16 +65,26 @@ def str_replace(path, old_str, new_str, allow_multi_edit=False):
             "or set allow_multi_edit to replace them all."
         )
 
-    with open(path, "w") as f:
+    with open(target, "w") as f:
         f.write(content.replace(old_str, new_str))
     return f"Replaced {count} match(es) in {path}"
 
 def read_file(path: str) -> str:
-    """Read a file and return its contents"""
-    with open(path) as f:
+    """Read a file and return its contents.
+
+    The path must resolve inside the workspace, or inside a skill directory
+    (`.sidekick/skills/` in the workspace, or `~/.sidekick/skills/`).
+    """
+    try:
+        target = resolve_in_workspace(path)
+    except WorkspaceBoundaryError as error:
+        if not is_skill_path(error.resolved):
+            return str(error)
+        target = error.resolved
+    with open(target) as f:
         content = f.read()
-    note_path(path)
-    note_read(path)
+    note_path(str(target))
+    note_read(str(target))
     return content
 
 TOOL_SCHEMAS = [
@@ -61,7 +92,11 @@ TOOL_SCHEMAS = [
     "type": "function",
     "function": {
         "name": "bash",
-        "description": "Run a command in Windows cmd.exe (not bash/PowerShell; no heredocs). Returns stdout and stderr.",
+        "description": (
+            "Run a command in Windows cmd.exe (not bash/PowerShell; no heredocs). "
+            "Returns stdout and stderr. The working directory is the workspace. "
+            "The command is not sandboxed and can still access paths outside it."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
@@ -78,13 +113,18 @@ TOOL_SCHEMAS = [
     "type": "function",
     "function": {
         "name": "read_file",
-        "description": "Read a file and return its contents",
+        "description": (
+            "Read a file and return its contents. The path must resolve inside "
+            "the workspace. Also allowed: files under .sidekick/skills/ in the "
+            "workspace and ~/.sidekick/skills/. Any other path outside the "
+            "workspace is rejected, including .. escapes and symlinks."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "path to the file"
+                    "description": "path to the file, inside the workspace or a skill directory"
                 }
             },
             "required": ["path"]
@@ -112,11 +152,14 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "write_file",
-            "description": "Create a file, or overwrite it if it already exists.",
+            "description": (
+                "Create a file inside the workspace, or overwrite it if it "
+                "already exists. Paths outside the workspace are rejected."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "File to write"},
+                    "path": {"type": "string", "description": "File to write, inside the workspace"},
                     "content": {"type": "string", "description": "The full contents"},
                 },
                 "required": ["path", "content"],
@@ -128,13 +171,14 @@ TOOL_SCHEMAS = [
         "function": {
             "name": "str_replace",
             "description": (
-                "Replace exact text in a file. old_str must appear exactly once, "
-                "so include surrounding lines if needed."
+                "Replace exact text in a file inside the workspace. old_str must "
+                "appear exactly once, so include surrounding lines if needed. "
+                "Paths outside the workspace are rejected."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "File to edit"},
+                    "path": {"type": "string", "description": "File to edit, inside the workspace"},
                     "old_str": {"type": "string", "description": "Exact text to find"},
                     "new_str": {"type": "string", "description": "Text to put in its place"},
                     "allow_multi_edit": {

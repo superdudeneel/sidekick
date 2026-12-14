@@ -11,6 +11,7 @@ wheels/
 
 # agent folders
 .cursor
+.sidekick/tmp/
 
 .env
 env
