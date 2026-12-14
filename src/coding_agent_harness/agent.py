@@ -44,7 +44,15 @@ def main():
 
             for tool_call in message.tool_calls:
                 args = json.loads(tool_call.function.arguments)
-                result = TOOLS[tool_call.function.name](**args)
+                try:
+                    result = TOOLS[tool_call.function.name](**args)
+                except KeyError:
+                    result = f"Error: unknown tool: {tool_call.function.name}"
+                except TypeError as exc:
+                    result = f"Error: invalid arguments for {tool_call.function.name}: {exc}"
+                except Exception as exc:
+                    result = f"Error: {tool_call.function.name} failed: {type(exc).__name__}: {exc}"
+                    
                 ui.tool(tool_call.function.name, args, result)
 
                 spills_before = len(history.SPILLS)
