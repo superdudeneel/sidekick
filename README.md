@@ -2,17 +2,21 @@
 
 Sidekick is a minimal coding agent. You talk to it in the terminal. It calls an OpenAI-compatible model, runs tools until the model is done, then waits for the next message in the same conversation.
 
+The project is the directory you start it in. Rules, `AGENTS.md`, and project skills are read from that directory, not from the directory this package lives in.
+
 ## How it works
 
-`src/agent.py` keeps one message list for the session. Each turn:
+`agent.py` keeps one message list for the conversation. Each turn:
 
-1. Your message is appended.
-2. The model is called with the tools below. A short reminder is attached for that call only: the time, the current git branch, the todo list, and any files that changed on disk since the agent last read them.
+1. Your message is appended. Paths touched on the previous turn are forgotten, so path rules attach only while this turn is exploring them.
+2. The model is called with the tools below. A short reminder is attached for that call only: the time, the current git branch, the todo list, files that changed on disk since the agent last read them, and the body of any path rule that matches a file opened earlier in this turn.
 3. Tool calls run locally and their output goes back to the model.
 4. That repeats until the model replies with no tool calls.
 5. The prompt returns. Ctrl-D or Ctrl-C exits.
 
-The model name is `MODEL` in `src/config.py`. The system prompt tells the model its working directory and which skills are available.
+The model name and context limits are in `src/coding_agent_harness/config.py`. The system prompt includes the working directory, `AGENTS.md`, always-on rules, and the skill list.
+
+Long tool output is cut at 10,000 characters. The rest is written to a temp file for the rest of that turn, then deleted. After the turn, tool results shrink to a short stub. If the prompt is still past 85% of the context window, the older part of the transcript is replaced with a summary and a recent tail is kept.
 
 ## Setup
 
@@ -22,49 +26,77 @@ Python 3.13 or newer, and [uv](https://docs.astral.sh/uv/).
 uv sync
 ```
 
-Create a `.env` in the repo root:
+Keys are read from `~/.sidekick/.env`:
 
 ```
 OPENAI_API_KEY=your-key
 OPENAI_BASE_URL=https://your-openai-compatible-endpoint
 ```
 
-`src/skills.py` imports PyYAML. If it is not already installed:
-
-```bash
-uv add pyyaml
-```
-
 ## Run
 
-Start it from `src`, so imports and the `.env` path resolve:
+Start Sidekick from the project you want it to edit. `uv run sidekick` inside this repo makes this repo the project.
 
 ```bash
-cd src
-uv run agent.py
+cd path\to\your\project
+uv run --project path\to\coding-agent-harness sidekick
 ```
+
+`AGENTS.md` has to be in that directory. An empty file is fine. A missing file stops startup.
 
 - **Enter** sends the message.
 - **Option-Enter** inserts a newline.
 - **Enter** on an empty line does nothing.
 - **Ctrl-D** or **Ctrl-C** exits.
 
-Replies render as markdown. Tool calls show in a panel, truncated after 12 lines. A `write_todos` update shows as a checklist instead: `[x]` done, `[~]` in progress, `[ ]` pending. While a task is in progress, the spinner uses that task's `activeForm` instead of "thinking". Token usage prints after each model reply.
+Under the banner, Sidekick prints whether `AGENTS.md` is loaded, empty, or not found, then one line per rule: `always · name`, or `name · glob`. `rules · none` means `.sidekick/rules/` has no rules.
+
+Replies render as markdown. Tool calls show in a panel, truncated after 12 lines. A `write_todos` update shows as a checklist instead: `[x]` done, `[~]` in progress, `[ ]` pending. While a task is in progress, the spinner uses that task's `activeForm` instead of "thinking". When a path rule attaches, the terminal prints `rule · name` once for that turn. A `task` call shows the question in its own panel. Token usage prints after each model reply. Trimmed output, deleted spill files, stripped tool results, and compaction each print their own note.
 
 ## Tools
 
 | Tool | Arguments | What it does |
 | --- | --- | --- |
 | `bash` | `command` | Runs a command in Windows `cmd.exe` and returns stdout and stderr. Times out after 120 seconds. |
-| `read_file` | `path` | Returns the contents of a file. Sidekick remembers when the file was read. |
-| `write_file` | `path`, `content` | Creates a file, or overwrites it. |
-| `str_replace` | `path`, `old_str`, `new_str`, optional `allow_multi_edit` | Replaces exact text. `old_str` must match once, unless `allow_multi_edit` is set. |
-| `read_skills` | `name` | Returns the full text of a skill. |
+| `read_file` | `path` | Returns the contents of a file. Sidekick remembers when the file was read, and records the path for rule matching. |
+| `write_file` | `path`, `content` | Creates a file, or overwrites it. Records the path after the write succeeds. |
+| `str_replace` | `path`, `old_str`, `new_str`, optional `allow_multi_edit` | Replaces exact text. `old_str` must match once, unless `allow_multi_edit` is set. Records the path after the file is read. |
+| `read_skill` | `name` | Returns the full text of a skill. |
 | `write_todos` | `todos` | Replaces the whole task list. |
+| `task` | `description` | Asks a fresh subagent one exploration question. It can read and run commands. It cannot edit. Only its final report comes back. It stops after 10 turns. |
 
 `bash` uses the shell, so it can read and write whatever the process can. Run Sidekick only in a directory you trust.
 
 If a file changes on disk after `read_file`, the next model call includes a reminder to read it again before editing.
+
+## AGENTS.md
+
+`AGENTS.md` in the directory you launch from is copied into the system prompt as persistent project instructions. The startup line reports `loaded`, `empty`, or `not found`.
+
+## Rules
+
+Rules are markdown files in `.sidekick/rules/` of the directory you launch from. Each file has YAML frontmatter. The body, not the frontmatter, is what the model sees.
+
+```markdown
+---
+name: harness-python
+description: Conventions for the harness package
+alwaysApply: false
+globs:
+  - src/**/*.py
+---
+
+Keep modules small.
+```
+
+| Frontmatter | When it is in the prompt |
+| --- | --- |
+| `alwaysApply: true` | Every turn, in the system prompt. |
+| `globs`, and `alwaysApply` omitted or false | After `read_file`, `write_file`, or `str_replace` opens a matching file. The body is added on the next model call inside `<rules>`, and only for the rest of this user turn. |
+
+Globs are relative to the launch directory and use forward slashes. `**` matches any number of directories, including none. A file outside that directory matches nothing.
+
+A rule file with no `name` is skipped.
 
 ## Todos
 
@@ -80,8 +112,10 @@ At most one task may be `in_progress`. A second one is rejected and the previous
 
 A skill is a `SKILL.md` file with YAML frontmatter. Sidekick loads every skill it finds in:
 
-- `.sidekick/skills/` in the current working directory
+- `.sidekick/skills/` in the directory you launch from
 - `~/.sidekick/skills/` in your home directory
+
+The project copy wins when both define the same name.
 
 ```
 .sidekick/skills/review/SKILL.md
@@ -96,18 +130,24 @@ description: Review a diff for bugs and missing tests.
 Read the changed files first. Report concrete bugs, then suggest tests.
 ```
 
-`name` and `description` are required. Descriptions are listed in the system prompt. When a request matches, the model is told to load that skill with `read_skills` and follow it.
+`name` and `description` are required. Descriptions are listed in the system prompt. When a request matches, the model is told to load that skill with `read_skill` and follow it.
 
 ## Layout
 
 ```
-src/agent.py    conversation and tool loop
-src/llm.py      client, system prompt, token usage
-src/tools.py    bash, file edits, skills, todos
-src/todos.py    task list
-src/context.py  time, git branch, stale files, todo reminder
-src/skills.py   skill discovery
-src/config.py   model name
-src/ui.py       terminal rendering
-src/prompt.py   multiline input and history
+src/coding_agent_harness/agent.py      conversation and tool loop
+src/coding_agent_harness/llm.py        client, system prompt, token usage
+src/coding_agent_harness/tools.py      bash, file edits, skills, todos, task
+src/coding_agent_harness/subagent.py   exploration subagent
+src/coding_agent_harness/todos.py      task list
+src/coding_agent_harness/context.py    time, git branch, stale files, reminders
+src/coding_agent_harness/rules.py      always-on and path rules
+src/coding_agent_harness/agents_md.py  AGENTS.md
+src/coding_agent_harness/skills.py     skill discovery
+src/coding_agent_harness/home.py       ~/.sidekick and the launch directory
+src/coding_agent_harness/history.py    cap, strip, and drop tool output
+src/coding_agent_harness/compact.py    summarize the transcript when it is too long
+src/coding_agent_harness/config.py     model name and context limits
+src/coding_agent_harness/ui.py         terminal rendering
+src/coding_agent_harness/prompt.py     multiline input and history
 ```
