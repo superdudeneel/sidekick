@@ -23,7 +23,7 @@ def load_rules():
         content = path.read_text(encoding = "utf-8")
         rules.append(content)
 
-    return f"These are the persistent instructions regarding the project: {rules[0]}"
+    return f"These are the persistent instructions regarding the current project dir you are working in: {rules[0]}"
 
 
     

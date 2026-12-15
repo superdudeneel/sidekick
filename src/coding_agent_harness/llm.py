@@ -8,6 +8,8 @@ from coding_agent_harness.skills import skills_prompt, SKILLS, SKILLS_DIR
 from coding_agent_harness.agents_md import load_rules
 from coding_agent_harness.rules import rules_prompt
 from coding_agent_harness.permissions import workspace_root
+from coding_agent_harness.global_agents_md import load_global_instructions
+
 
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -51,8 +53,9 @@ read_skill may also read `.sidekick/skills/` in the workspace and
 `~/.sidekick/skills/`. bash starts in this directory, but it is not sandboxed:
 a command can still read or write anything the process can.
 
-{load_rules()}
+{load_global_instructions()}
 
+{load_rules()}
 
 {rules_prompt()}
 
