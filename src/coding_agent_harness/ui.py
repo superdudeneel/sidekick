@@ -35,6 +35,11 @@ class UI:
     def __init__(self):
         self.console = Console()
 
+    def clear(self):
+        """Wipe the screen. A resumed chat redraws from the top."""
+        self.console.clear()
+        self.banner()
+
     def banner(self):
         self.console.print()
         self.console.print(
@@ -46,6 +51,65 @@ class UI:
                 (0, 0, 0, 2),
             )
         )
+
+    def resumed(self, messages, label):
+        """One line after a chat is loaded back onto the screen."""
+        title = ""
+        for message in messages:
+            content = message.get("content") or ""
+            if message.get("role") == "user" and "<summary>" not in content:
+                title = " ".join(str(content).split())[:60]
+                break
+        text = f"{label} · {len(messages)} messages"
+        if title:
+            text += f" · {title}"
+        self.note(text)
+
+    def replay(self, messages):
+        """Draw a stored transcript with the same panels as a live turn."""
+        pending = []
+        for message in messages:
+            role = message.get("role")
+            content = message.get("content") or ""
+            if role == "system":
+                continue
+            if role == "user":
+                if "<summary>" in content:
+                    self._summary(content)
+                elif content.strip():
+                    self._you(content)
+            elif role == "assistant":
+                if content.strip():
+                    self.agent(content)
+                pending.extend(message.get("tool_calls") or [])
+            elif role == "tool":
+                call = pending.pop(0) if pending else None
+                name, args = self._call_parts(call)
+                self.tool(name, args, content)
+
+    def pick(self, title, rows):
+        """Numbered list. Returns the chosen index, or None if cancelled."""
+        self.console.print()
+        self.console.print(Padding(Text(title, style=f"bold {ACCENT}"), (0, 0, 0, 2)))
+        for index, row in enumerate(rows, start=1):
+            self.console.print(Padding(Text(f"{index}  {row}", style=MUTED), (0, 0, 0, 2)))
+        self.console.print()
+        try:
+            raw = prompt.read("# ").strip()
+        except (EOFError, KeyboardInterrupt):
+            self.console.print()
+            return None
+        if not raw:
+            return None
+        try:
+            choice = int(raw)
+        except ValueError:
+            self.note("enter a number from the list")
+            return None
+        if choice < 1 or choice > len(rows):
+            self.note("no row with that number")
+            return None
+        return choice - 1
 
     def ask(self):
         """Read one prompt. Returns None on ctrl-d or ctrl-c."""
@@ -182,6 +246,45 @@ class UI:
         )
         if parts:
             self.console.print(Padding(Text(parts, style=MUTED), (1, 0, 0, 2)))
+
+    def _you(self, text):
+        self.console.print(
+            Padding(
+                Group(
+                    Text("you", style=f"bold {ACCENT}"),
+                    Padding(Markdown(text.strip()), (1, 0, 0, 0)),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def _summary(self, content):
+        body = content.replace("<summary>", "").replace("</summary>", "").strip()
+        self.console.print(
+            Padding(
+                Panel(
+                    Markdown(body or "Compacted."),
+                    title=Text("summary", style=f"bold {TOOL}"),
+                    title_align="left",
+                    border_style=TOOL,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def _call_parts(self, call):
+        if not call:
+            return "tool", {}
+        function = call.get("function") or {}
+        raw = function.get("arguments") or "{}"
+        try:
+            args = json.loads(raw) if isinstance(raw, str) else raw
+        except json.JSONDecodeError:
+            args = {"arguments": raw}
+        if not isinstance(args, dict):
+            args = {"arguments": args}
+        return function.get("name") or "tool", args
 
     def _format_args(self, args):
         if len(args) == 1:

@@ -11,6 +11,7 @@ from coding_agent_harness.todos import active_form
 from coding_agent_harness.ui import ui
 from coding_agent_harness.context import TOUCHED
 import coding_agent_harness.sessions as sessions
+import coding_agent_harness.commands as commands
 
 ui.banner()
 ui.startup([
@@ -27,13 +28,18 @@ def main():
         if not user_input:
             continue
 
+        if user_input.startswith("/"):
+            messages = commands.handle(user_input, messages)
+            sessions.save(messages)
+            continue
+
         messages.append({"role": "user", "content": user_input})
         TOUCHED.clear()
         announced = set()
 
         while True:
             with ui.working(active_form()):
-                message, usage = call_llm(messages + [reminder()])
+                message, usage = call_llm([reminder()] + messages)
             messages.append(message.model_dump(exclude_none = True))
 
             if message.content:

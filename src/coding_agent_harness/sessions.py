@@ -56,3 +56,18 @@ def open_session(session_id):
     messages = load(session_id)
     WRITTEN = len(messages)
     return messages
+
+def title(messages):
+    for message in messages:
+        if message["role"] == "user":
+            return " ".join(str(message.get("content") or "").split())[:60]
+    return "(empty)"
+
+def all_sessions():
+    """Newest first."""
+    if not SESSIONS_DIR.exists():
+        return []
+    files = sorted(
+        SESSIONS_DIR.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True
+    )
+    return [{"id": p.stem, "title": title(load(p.stem))} for p in files]
