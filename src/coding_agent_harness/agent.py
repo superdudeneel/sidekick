@@ -10,6 +10,7 @@ from coding_agent_harness.rules import active, catalog
 from coding_agent_harness.todos import active_form
 from coding_agent_harness.ui import ui
 from coding_agent_harness.context import TOUCHED
+import coding_agent_harness.sessions as sessions
 
 ui.banner()
 ui.startup([
@@ -67,6 +68,8 @@ def main():
                     "content": stored
                 })
 
+            sessions.save(messages)
+
             fresh = [name for name in active(TOUCHED) if name not in announced]
             announced.update(fresh)
             ui.rules(fresh)
@@ -85,3 +88,4 @@ def main():
             if compacted is not messages:
                 ui.compacted(before, compacted)
                 messages = compacted
+                sessions.compacted(messages)
