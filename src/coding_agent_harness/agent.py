@@ -41,6 +41,7 @@ def main():
                 ui.usage(usage)
 
             if not message.tool_calls:
+                sessions.save(messages)
                 break
 
             for tool_call in message.tool_calls:

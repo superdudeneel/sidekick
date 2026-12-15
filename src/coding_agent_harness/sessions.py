@@ -3,13 +3,14 @@
 from pathlib import Path
 from datetime import datetime
 import json
+import re
 
 from coding_agent_harness.home import project_root
 
 HOME_DIR = Path.home()
-PROJECT_DIR = str(project_root().resolve).replace("/", "-")
+PROJECT_DIR = re.sub(r"[^A-Za-z0-9._-]", "-", str(project_root().resolve()))
 
-SESSIONS_DIR = HOME_DIR / "sessions" / PROJECT_DIR
+SESSIONS_DIR = HOME_DIR / ".sidekick" / "sessions" / PROJECT_DIR
 CURRENT = datetime.now().strftime("%Y%m%d-%H%M%S")
 WRITTEN = 0
 
