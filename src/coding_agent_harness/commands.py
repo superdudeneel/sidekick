@@ -1,3 +1,4 @@
+from coding_agent_harness.skills import read_skill
 from coding_agent_harness import sessions as session
 from coding_agent_harness.ui import ui
 from coding_agent_harness.compact import compact as compaction
@@ -52,3 +53,10 @@ def handle(command, messages):
         return compact(messages)
     elif command == "/sessions":
         return sessions(messages)
+    elif "/ego-browser" in command:
+        content = read_skill("ego-browser")
+        messages.append({
+            "role": "user",
+            "content": f"Here is the skill you should read while performing the task: {content}. No need to now perform the read skill operation"
+        })
+        return messages

@@ -31,7 +31,10 @@ def main():
         if user_input.startswith("/"):
             messages = commands.handle(user_input, messages)
             sessions.save(messages)
-            continue
+            if "/ego-browser" in user_input:
+                pass
+            else:
+                continue
 
         messages.append({"role": "user", "content": user_input})
         TOUCHED.clear()
