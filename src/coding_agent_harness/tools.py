@@ -56,6 +56,64 @@ def glob(pattern: str, path: str = "."):
 
     return "\n".join(matches) or "No matching file found"
 
+def grep(
+    pattern: str,
+    path: str = ".",
+    include: str = "**/*",
+    ignore_case: bool = False,
+    context: int = 0,
+) -> str:
+    """Search file contents using regular expressions."""
+    try:
+        target = resolve_in_workspace(path)
+    except WorkspaceBoundaryError as error:
+        return str(error)
+
+    command = [
+        "rg",
+        "--no-config",
+        "--line-number",
+        "--with-filename",
+        "--color", "never",
+        "--max-count", "50",
+        "--glob", include,
+        "--context", str(context),
+    ]
+
+    if ignore_case:
+        command.append("--ignore-case")
+
+    command.extend(["--", pattern, str(target)])
+
+    try:
+        result = subprocess.run(
+            command,
+            shell=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=workspace_root(),
+            timeout=30,
+        )
+    except FileNotFoundError:
+        return "Error: ripgrep (rg) is not installed."
+    except subprocess.TimeoutExpired:
+        return "Search timed out."
+
+    if result.returncode == 1:
+        return "No matches found."
+
+    if result.returncode != 0:
+        return result.stderr
+
+    output = result.stdout
+
+    if len(output) > 20000:
+        return output[:20000] + "\n[Output truncated]"
+
+    return output
+
 def _writable(path: str) -> Path | str:
     try:
         return resolve_in_workspace(path)
@@ -114,6 +172,47 @@ def read_file(path: str) -> str:
     return content
 
 TOOL_SCHEMAS = [
+{
+    "type": "function",
+    "function": {
+        "name": "grep",
+        "description": (
+            "Search file contents using regular expressions. "
+            "Returns matching filenames, line numbers and text. "
+            "Use this to locate definitions, references, imports "
+            "and specific code without reading entire files."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "pattern": {
+                    "type": "string",
+                    "description": "Regular expression to search for"
+                },
+                "path": {
+                    "type": "string",
+                    "description": "File or directory to search"
+                },
+                "include": {
+                    "type": "string",
+                    "description": "File filter, e.g. *.py"
+                },
+                "ignore_case": {
+                    "type": "boolean",
+                    "default": False
+                },
+                "context": {
+                    "type": "integer",
+                    "description": "Number of surrounding lines to return",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 10
+                }
+            },
+            "required": ["pattern"]
+        }
+    }
+},
 {
     "type": "function",
     "function": {
@@ -254,5 +353,6 @@ TOOLS = {
     "str_replace": str_replace,
     "write_todos": write_todos,
     "task": task,
-    "glob": glob
+    "glob": glob,
+    "grep": grep
 }
