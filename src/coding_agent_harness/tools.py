@@ -254,4 +254,5 @@ TOOLS = {
     "str_replace": str_replace,
     "write_todos": write_todos,
     "task": task,
+    "glob": glob
 }
