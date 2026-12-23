@@ -13,6 +13,8 @@ from coding_agent_harness.permissions import (
     workspace_root,
 )
 
+from glob import iglob
+
 def bash(command, timeout=120):
     """Run a shell command with its working directory locked to the workspace.
 
@@ -29,6 +31,30 @@ def bash(command, timeout=120):
     except subprocess.TimeoutExpired:
         return f"Command timed out after {timeout}s."
     return ((result.stdout or "") + (result.stderr or "")) or "(no output)"
+
+def glob(pattern: str, path: str = "."):
+    """Find files matching a glob pattern inside the workspace."""
+    try:
+        root = resolve_in_workspace(path)
+    except WorkspaceBoundaryError as err:
+        return str(err)
+
+    matches = []
+
+    for file in iglob(pattern, root_dir = root, recursive = True):
+        try:
+            target = resolve_in_workspace(str(root / file))
+
+        except WorkspaceBoundaryError:
+            continue
+
+        if target.is_file():
+            matches.append(str(target.relative_to(workspace_root())))
+
+        if len(matches) > 200:
+            break
+
+    return "\n".join(matches) or "No matching file found"
 
 def _writable(path: str) -> Path | str:
     try:
@@ -88,6 +114,31 @@ def read_file(path: str) -> str:
     return content
 
 TOOL_SCHEMAS = [
+{
+    "type": "function",
+    "function": {
+        "name": "glob",
+        "description": (
+            "Find files by glob patterns inside the workspace. "
+            "Use this to locate files without reading their contents. "
+            "Supports patterns such as **/*.py and src/**/*.json."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "pattern": {
+                    "type": "string",
+                    "description": "Glob pattern to match files"
+                },
+                "path": {
+                    "type": "string",
+                    "description": "Directory to search. Defaults to workspace root."
+                }
+            },
+            "required": ["pattern"]
+        }
+    }
+},
 {
     "type": "function",
     "function": {
