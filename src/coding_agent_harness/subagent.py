@@ -1,10 +1,41 @@
 import json
-
+from pathlib import Path
+import yaml
 from coding_agent_harness.permissions import workspace_root
 
 WITHHELD = {"write_todos", "write_file", "str_replace"}
 
-MAX_TURNS = 10
+MAX_TURNS = 20
+
+SUBAGENT_DIRS = [
+    Path.home() / ".sidekick" / "agents",
+    workspace_root() / ".sidekick" / "agents"
+]
+
+def read_subagent_file(path: str | Path) -> tuple[dict, str]:
+    text = Path(path).read_text(encoding="utf-8")
+    if text.startswith("---"):
+        _, frontmatter, body = text.split("---", 2)
+        meta = yaml.safe_load(frontmatter) or {}
+        return meta, body.strip()
+    return {}, text.strip()
+
+def sub_agents_prompt():
+    subagents = []
+    for dir in SUBAGENT_DIRS:
+        if not dir.is_dir():
+            continue
+        for file in dir.glob("*.md"):
+            meta, body = read_subagent_file(Path(file))
+            subagents.append({
+                "meta": meta,
+                "body": body,
+                "file": file
+            })
+
+    subagents_prompt = "\n".join(f"- {s["meta"]["name"]}: {s["meta"]["description"]}, readOnly Subagent: {s["meta"]["readOnly"]}, file: {s["file"]}" for s in subagents)
+    return subagents_prompt
+
 
 SYSTEM_PROMPT = f"""
 You are an exploration subagent. You were given one question by a lead agent
@@ -35,13 +66,26 @@ agent open it. Say plainly what you could not find; a gap is useful, a guess
 is not.
 """
 
+CUSTOM_SYSTEM_PROMPT = """
+You are a {name} subagent. Follow your tasks written below clearly. Your short description is {definition}
+
+Your detailed instructions are:
+{instructions}
+"""
+
 def tool_set():
     """Every tool except the editing tools"""
     from coding_agent_harness.tools import TOOL_SCHEMAS
 
     return [s for s in TOOL_SCHEMAS if s["function"]["name"] not in WITHHELD]
 
-def task(description: str) -> str:
+def tool_set_all():
+    """Every tool"""
+    from coding_agent_harness.tools import TOOL_SCHEMAS
+
+    return TOOL_SCHEMAS
+
+def task(description: str, path: str | None = None, name: str = "explore",  readOnly: str | None = None,) -> str:
     """Run a fresh agent on one question and return only the final report to the main agent"""
 
     from coding_agent_harness.history import fit
@@ -49,12 +93,28 @@ def task(description: str) -> str:
     from coding_agent_harness.ui import ui
     from coding_agent_harness.tools import TOOLS
 
-    allowed_tools = tool_set()
+    if name == "explore" or not path:
+        sys_prompt = SYSTEM_PROMPT
+
+    else:
+        meta, instructions = read_subagent_file(path)
+        definition = meta.get("description", "")
+        # Allow frontmatter to enforce readOnly if not overridden
+        if readOnly is None:
+            readOnly = meta.get("readOnly", "false")
+            
+        sys_prompt = CUSTOM_SYSTEM_PROMPT.format(
+            name=name,
+            definition=definition,
+            instructions=instructions,
+        )
+
+    allowed_tools = tool_set() if readOnly == "true" else tool_set_all()
 
     messages = [
         {
             "role": "system",
-            "content": SYSTEM_PROMPT
+            "content": sys_prompt
         },
         {
             "role": "user",
@@ -102,13 +162,15 @@ TASK_SCHEMA = {
     "function": {
         "name": "task",
         "description": (
-            "Hand a self-contained exploration question to a fresh agent that "
-            "has its own context window, and get back its findings. Use this "
-            "to learn how the codebase works - tracing behaviour, locating "
-            "where something is implemented, surveying files - so the search "
-            "costs you one answer instead of dozens of tool results. It cannot "
-            "see this conversation, so include every detail it needs. It reads "
-            "and reports; it never edits. Do your own editing."
+            "Delegate a self-contained task to a fresh subagent with its own "
+            "isolated context window, and get back its final report. Use this "
+            "to offload specialized workflows—such as codebase research, "
+            "auditing, refactoring, or testing—without cluttering your own "
+            "context. Choose a custom subagent from your available subagents "
+            "list by passing its name and file path, or omit them to use the "
+            "default general exploration subagent. The subagent cannot see "
+            "this conversation, so include every detail it needs in the "
+            "description."
         ),
         "parameters": {
             "type": "object",
@@ -116,13 +178,34 @@ TASK_SCHEMA = {
                 "description": {
                     "type": "string",
                     "description": (
-                        "The question, written to stand alone: what to find "
-                        "out, where to start looking, and what the answer "
-                        "should contain."
+                        "The task prompt, written to stand alone: what to "
+                        "accomplish or find out, target files or directories, "
+                        "constraints, and what the final report should contain."
                     ),
-                }
+                },
+                "name": {
+                    "type": "string",
+                    "description": (
+                        "The name of the subagent to invoke (defaults to 'explore')."
+                    ),
+                },
+                "path": {
+                    "type": "string",
+                    "description": (
+                        "File path to the custom subagent's .md definition "
+                        "(e.g., 'agents/reviewer.md'). Omit when using the "
+                        "default 'explore' subagent."
+                    ),
+                },
+                "readOnly": {
+                    "type": "string",
+                    "description": (
+                        "Whether the subagent is restricted to read-only tools "
+                        "(true) or allowed to edit files and run full tools (false)."
+                    ),
+                },
             },
-            "required": ["description"],
+            "required": ["description", "path"],
         },
     },
 }
