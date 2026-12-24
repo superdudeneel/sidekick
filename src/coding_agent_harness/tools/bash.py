@@ -1,5 +1,4 @@
 import subprocess
-
 from coding_agent_harness.permissions import workspace_root
 
 
