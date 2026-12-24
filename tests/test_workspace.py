@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+import shlex
 
 from coding_agent_harness import history, skills
 from coding_agent_harness.permissions import resolve_in_workspace
@@ -98,10 +99,13 @@ class WorkspaceSandboxTest(unittest.TestCase):
 
     def test_bash_cwd_is_workspace_and_can_still_read_outside(self):
         os.chdir(self.outside)
-        pwd = Path(bash("pwd").strip()).resolve()
-        self.assertEqual(pwd, self.root.resolve())
+        # Check where a relative write lands; pwd's path format differs under Git Bash.
+        bash("echo ok > cwd_marker.txt")
+        self.assertTrue((self.root / "cwd_marker.txt").is_file())
+        self.assertFalse((self.outside / "cwd_marker.txt").exists())
         # Pragmatic v1: cwd is locked, but the shell stays full-trust.
-        leaked = bash(f"cat {self.outside / 'secret.txt'}")
+        secret = (self.outside / "secret.txt").as_posix()
+        leaked = bash(f"cat {shlex.quote(secret)}")
         self.assertEqual(leaked.strip(), "secret")
 
     def test_spill_files_stay_in_the_workspace(self):
