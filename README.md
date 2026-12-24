@@ -145,7 +145,7 @@ Read the changed files first. Report concrete bugs, then suggest tests.
 ```
 src/coding_agent_harness/agent.py      conversation and tool loop
 src/coding_agent_harness/llm.py        client, system prompt, token usage
-src/coding_agent_harness/tools.py      bash, file edits, skills, todos, task
+src/coding_agent_harness/tools/        one module per tool; tools.py holds schemas and the tools dict
 src/coding_agent_harness/subagent.py   exploration subagent
 src/coding_agent_harness/todos.py      task list
 src/coding_agent_harness/context.py    time, git branch, stale files, reminders
