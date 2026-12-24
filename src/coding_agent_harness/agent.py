@@ -12,6 +12,7 @@ from coding_agent_harness.ui import ui
 from coding_agent_harness.context import TOUCHED
 import coding_agent_harness.sessions as sessions
 import coding_agent_harness.commands as commands
+import coding_agent_harness.mode as mode
 
 ui.banner()
 ui.startup([
@@ -29,10 +30,12 @@ def main():
             continue
 
         if user_input.startswith("/"):
-            messages = commands.handle(user_input, messages)
+            messages, follow = commands.handle(user_input, messages)
             sessions.save(messages)
             if "/ego-browser" in user_input:
                 pass
+            elif follow:
+                user_input = follow
             else:
                 continue
 
@@ -42,7 +45,7 @@ def main():
 
         while True:
             with ui.working(active_form()):
-                message, usage = call_llm([reminder()] + messages)
+                message, usage = call_llm([reminder()] + messages, tools = mode.schemas())
             messages.append(message.model_dump(exclude_none = True))
 
             if message.content:

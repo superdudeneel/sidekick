@@ -1,10 +1,11 @@
 """Terminal presentation layer.
 
-Knows nothing about LLMs, providers or tools - it only receives plain strings
-and dicts and decides how they look.
+Knows nothing about LLMs, providers or tools. It receives plain strings and
+dicts, reads the current mode for display, and decides how they look.
 """
 
 import json
+import re
 from contextlib import contextmanager
 
 from rich.console import Console, Group
@@ -15,12 +16,26 @@ from rich.rule import Rule
 from rich.text import Text
 
 import coding_agent_harness.prompt as prompt
+import coding_agent_harness.mode as mode
 
 ACCENT = "#7aa2f7"
 TOOL = "#e0af68"
 MUTED = "#565f89"
+OK = "#9ece6a"
+ASK = "#7dcfff"
+ERR = "#f7768e"
 
-MAX_TOOL_OUTPUT_LINES = 12
+MODE_COLORS = {
+    "auto": OK,
+    "plan": TOOL,
+    "ask": ASK,
+}
+
+MODE_HINTS = {
+    "auto": "run tools without asking",
+    "plan": "read and propose; do not edit",
+    "ask": "confirm every write and risky command",
+}
 
 TODO_STYLES = {
     "done": f"{MUTED} strike",
@@ -41,13 +56,22 @@ class UI:
         self.banner()
 
     def banner(self):
+        current = mode.MODE if mode.MODE in MODE_COLORS else "auto"
+        color = MODE_COLORS[current]
         self.console.print()
         self.console.print(
-            Rule(Text(" coding agent ", style=f"bold {ACCENT}"), style=MUTED)
+            Rule(Text(" sidekick ", style=f"bold {ACCENT}"), style=MUTED)
         )
+        hint = Text.assemble(
+            ("mode ", MUTED),
+            (current, f"bold {color}"),
+            ("  ·  ", MUTED),
+            (MODE_HINTS[current], MUTED),
+        )
+        self.console.print(Padding(hint, (0, 0, 0, 2)))
         self.console.print(
             Padding(
-                Text("opt-enter for a newline  ·  ctrl-d to exit", style=MUTED),
+                Text("/ commands  ·  tab complete  ·  opt-enter newline  ·  ctrl-d exit", style=MUTED),
                 (0, 0, 0, 2),
             )
         )
@@ -115,7 +139,7 @@ class UI:
         """Read one prompt. Returns None on ctrl-d or ctrl-c."""
         self.console.print()
         try:
-            return prompt.read("> ").strip()
+            return prompt.read().strip()
         except (EOFError, KeyboardInterrupt):
             self.console.print()
             return None
@@ -135,20 +159,21 @@ class UI:
         if name == "write_todos" and not str(result).startswith("Error"):
             return self.todos(args.get("todos") or [])
 
-        header = Text.assemble(
-            (f"{name} ", f"bold {TOOL}"),
-            (self._format_args(args), MUTED),
+        text = str(result or "")
+        failed = text.startswith("Error") or text in {
+            "Search timed out.",
+        } or text.startswith("Command timed out")
+        target = self._tool_target(name, args)
+        summary = self._tool_summary(name, args, text)
+        line = Text.assemble(
+            (f"{name}", f"bold {ERR if failed else TOOL}"),
         )
-        self.console.print(
-            Padding(
-                Panel(
-                    Group(header, Rule(style=MUTED), self._format_result(result)),
-                    border_style=MUTED,
-                    padding=(0, 1),
-                ),
-                (1, 2, 0, 2),
-            )
-        )
+        if target:
+            line.append(f"  {target}", style=MUTED)
+        if summary:
+            line.append("  ·  ", style=MUTED)
+            line.append(summary, style=ERR if failed else MUTED)
+        self.console.print(Padding(line, (0, 0, 0, 2)))
 
     def todos(self, todos):
         if not todos:
@@ -197,6 +222,19 @@ class UI:
 
     def note(self, text):
         self.console.print(Padding(Text(text, style=MUTED), (1, 0, 0, 2)))
+
+    def mode_changed(self, name):
+        """Shown after /plan, /ask, or /auto. Does not change the mode itself."""
+        current = name if name in MODE_COLORS else mode.MODE
+        color = MODE_COLORS.get(current, ACCENT)
+        hint = MODE_HINTS.get(current, "")
+        line = Text.assemble(
+            ("mode · ", MUTED),
+            (current, f"bold {color}"),
+        )
+        if hint:
+            line.append(f"  ·  {hint}", style=MUTED)
+        self.console.print(Padding(line, (1, 0, 0, 2)))
 
     def capped(self, kept, total, path=None):
         text = f"capped · {kept:,} of {total:,} chars"
@@ -286,19 +324,109 @@ class UI:
             args = {"arguments": args}
         return function.get("name") or "tool", args
 
+    def _tool_target(self, name, args):
+        if name in {"read_file", "write_file", "str_replace"}:
+            value = args.get("path") or ""
+        elif name == "glob":
+            value = args.get("pattern") or ""
+        elif name == "grep":
+            value = args.get("pattern") or ""
+        elif name == "bash":
+            value = args.get("command") or ""
+        elif name == "read_skill":
+            value = args.get("name") or ""
+        elif name == "task":
+            value = args.get("name") or "explore"
+        else:
+            value = self._format_args(args)
+        value = " ".join(str(value).split())
+        if len(value) > 72:
+            return value[:69] + "..."
+        return value
+
     def _format_args(self, args):
         if len(args) == 1:
-            return str(next(iter(args.values())))
-        return json.dumps(args)
+            text = str(next(iter(args.values())))
+        else:
+            text = json.dumps(args)
+        text = " ".join(text.split())
+        if len(text) > 80:
+            return text[:77] + "..."
+        return text
 
-    def _format_result(self, result):
-        lines = result.strip().splitlines() or ["(no output)"]
-        shown = lines[:MAX_TOOL_OUTPUT_LINES]
-        body = Text("\n".join(shown), style=MUTED)
-        hidden = len(lines) - len(shown)
-        if hidden > 0:
-            body.append(f"\n… {hidden} more lines", style=f"italic {TOOL}")
-        return body
+    def _tool_summary(self, name, args, result):
+        text = (result or "").strip()
+        if not text:
+            return "no output"
+        if text.startswith("Error") or text.startswith("Command timed out") or text == "Search timed out.":
+            return text.splitlines()[0][:120]
+
+        lines = [line for line in text.splitlines() if line.strip()]
+
+        if name == "glob":
+            if text == "No matching file found":
+                return "no files"
+            n = len(lines)
+            extra = "+" if n >= 200 else ""
+            noun = "file" if n == 1 else "files"
+            return f"{n}{extra} {noun}"
+
+        if name == "grep":
+            if text == "No matches found.":
+                return "no matches"
+            files = set()
+            matches = 0
+            for line in lines:
+                if line in {"--", "[Output truncated]"}:
+                    continue
+                found = re.search(r"^(.*)[:\-](\d+)[:\-]", line)
+                if not found:
+                    continue
+                files.add(found.group(1))
+                if line[len(found.group(1))] == ":":
+                    matches += 1
+            if matches == 0:
+                matches = len([line for line in lines if line not in {"--", "[Output truncated]"}])
+            match_noun = "match" if matches == 1 else "matches"
+            if files:
+                file_noun = "file" if len(files) == 1 else "files"
+                return f"{matches} {match_noun} in {len(files)} {file_noun}"
+            return f"{matches} {match_noun}"
+
+        if name == "read_file":
+            n = len(text.splitlines()) or 1
+            noun = "line" if n == 1 else "lines"
+            return f"{n} {noun}"
+
+        if name == "read_skill":
+            return "loaded"
+
+        if name == "bash":
+            if text == "(no output)":
+                return "no output"
+            n = len(lines)
+            noun = "line" if n == 1 else "lines"
+            return f"{n} {noun}"
+
+        if name == "write_file":
+            return "wrote"
+
+        if name == "str_replace":
+            found = re.search(r"Replaced (\d+) match", text)
+            if found:
+                n = int(found.group(1))
+                noun = "match" if n == 1 else "matches"
+                return f"{n} {noun}"
+            return "edited"
+
+        if name == "task":
+            n = len(text.split())
+            noun = "word" if n == 1 else "words"
+            return f"report · {n} {noun}"
+
+        n = len(lines)
+        noun = "line" if n == 1 else "lines"
+        return f"{n} {noun}"
 
     def subagent(self, description):
         """Shown to you, never to the main agent - it only gets the report."""

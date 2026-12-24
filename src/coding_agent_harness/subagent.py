@@ -51,7 +51,7 @@ paths outside that directory. Never search from / or from the home directory
 not sandboxed.
 
 How to work:
-- Use bash, read_file and read_skill to find out what is actually true.
+- Use bash, glob and grep, read_file and read_skill to find out what is actually true.
   Prefer rg, grep and find to guess at where things live.
 - You are here to read and report, not to change anything. Do not write or
   edit files, and do not run commands with side effects.

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from coding_agent_harness.rules import rules_note
 from coding_agent_harness.todos import todos_prompt
+from coding_agent_harness.mode import MODE
 
 
 SEEN = {}
@@ -39,6 +40,7 @@ def reminder():
             "<env>\n"
             f"time: {datetime.now():%Y-%m-%d %H:%M}\n"
             f"git branch: {git_branch()}\n"
+            f"mode: {MODE}"
             "</env>" + stale_note() + todos_note() + rules_note(TOUCHED)
         ),
     }
