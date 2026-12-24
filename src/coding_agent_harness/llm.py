@@ -9,6 +9,7 @@ from coding_agent_harness.agents_md import load_rules
 from coding_agent_harness.rules import rules_prompt
 from coding_agent_harness.permissions import workspace_root
 from coding_agent_harness.global_agents_md import load_global_instructions
+from coding_agent_harness.subagent import sub_agents_prompt
 
 
 from openai import OpenAI
@@ -63,6 +64,10 @@ You have skills available. Each one is a set of instructions for a task.
 If a skill matches what the user wants, call read_skill first and follow it.
 
 {skills_prompt()}
+
+You also have Custom Subagents available with you. Spawn them with the task tool. Spawn them at the right time, the right place...
+These are the subagents available to you
+{sub_agents_prompt()}
 """
 
 
