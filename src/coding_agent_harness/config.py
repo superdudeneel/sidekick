@@ -1,4 +1,4 @@
-MODEL = "gemini-3.6-flash"
+MODEL = "gemini-3.5-flash-lite"
 CONTEXT_WINDOW = 40000
 COMPACT_AT = 0.85
 COMPACT_TO = 0.35

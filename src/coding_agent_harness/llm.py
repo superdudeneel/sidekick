@@ -2,7 +2,7 @@ import os
 import subprocess
 import json
 
-from coding_agent_harness.tools import TOOL_SCHEMAS, TOOLS
+from coding_agent_harness.tools.tools import TOOL_SCHEMAS, TOOLS
 import coding_agent_harness.config as config
 from coding_agent_harness.skills import skills_prompt, SKILLS, SKILLS_DIR
 from coding_agent_harness.agents_md import load_rules
