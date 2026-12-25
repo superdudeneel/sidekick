@@ -14,31 +14,16 @@ import coding_agent_harness.sessions as sessions
 import coding_agent_harness.commands as commands
 import coding_agent_harness.mode as mode
 
+from langsmith import traceable
+
 ui.banner()
 ui.startup([
     f"AGENTS.md · {agents_status()}",
     *(catalog() or ["rules · none"]),
 ])
 
-def main():
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    while True:
-        user_input = ui.ask()
-        if user_input is None:
-            raise SystemExit(0)
-        if not user_input:
-            continue
-
-        if user_input.startswith("/"):
-            messages, follow = commands.handle(user_input, messages)
-            sessions.save(messages)
-            if "/ego-browser" in user_input:
-                pass
-            elif follow:
-                user_input = follow
-            else:
-                continue
-
+@traceable(name = "sidekick.run", run_type = "chain")
+def run_turn(messages, user_input):
         messages.append({"role": "user", "content": user_input})
         TOUCHED.clear()
         announced = set()
@@ -102,3 +87,28 @@ def main():
                 ui.compacted(before, compacted)
                 messages = compacted
                 sessions.compacted(messages)
+
+        return messages
+
+        
+
+def main():
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    while True:
+        user_input = ui.ask()
+        if user_input is None:
+            raise SystemExit(0)
+        if not user_input:
+            continue
+
+        if user_input.startswith("/"):
+            messages, follow = commands.handle(user_input, messages)
+            sessions.save(messages)
+            if "/ego-browser" in user_input:
+                pass
+            elif follow:
+                user_input = follow
+            else:
+                continue
+
+        messages = run_turn(messages, user_input)

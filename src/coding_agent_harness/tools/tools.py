@@ -8,6 +8,9 @@ from coding_agent_harness.tools.read_file import read_file
 from coding_agent_harness.tools.str_replace import str_replace
 from coding_agent_harness.tools.write_file import write_file
 
+from functools import wraps
+from langsmith import traceable, get_current_run_tree
+
 TOOL_SCHEMAS = [
     {
         "type": "function",
@@ -191,4 +194,27 @@ TOOLS = {
     "task": task,
     "glob": glob,
     "grep": grep,
+}
+
+# langsmith tracing of the runs and tool calls
+def traced_tool(name, function):
+    @traceable(name=name, run_type="tool")
+    @wraps(function)
+    def invoke(*args, **kwargs):
+        result = function(*args, **kwargs)
+
+        # Several Sidekick tools report a failure by returning "Error: ...".
+        if isinstance(result, str) and result.startswith("Error:"):
+            run = get_current_run_tree()
+            if run is not None:
+                run.add_metadata({"outcome": "error"})
+
+        return result
+
+    return invoke
+
+
+TOOLS = {
+    name: traced_tool(name, function)
+    for name, function in TOOLS.items()
 }

@@ -163,6 +163,7 @@ source = { editable = "." }
 dependencies = [
     { name = "dotenv" },
     { name = "langchain" },
+    { name = "langsmith" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "openai" },
@@ -175,6 +176,7 @@ dependencies = [
 requires-dist = [
     { name = "dotenv", specifier = ">=0.9.9" },
     { name = "langchain", specifier = ">=1.6.0" },
+    { name = "langsmith", specifier = ">=0.16.12" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "openai", specifier = ">=3.68.0" },

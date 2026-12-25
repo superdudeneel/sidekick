@@ -15,16 +15,14 @@ from coding_agent_harness.subagent import sub_agents_prompt
 from openai import OpenAI
 from dotenv import load_dotenv
 from pathlib import Path
+from langsmith.wrappers import wrap_openai
 
 load_dotenv(Path.home() / ".sidekick" / ".env")
 
 BASE_URL = os.environ.get("OPENAI_BASE_URL")
 API_KEY = os.environ.get("OPENAI_API_KEY")
 
-client = OpenAI(
-    base_url = BASE_URL,
-    api_key = API_KEY
-)
+client = wrap_openai(OpenAI(base_url=BASE_URL, api_key=API_KEY))
 
 SYSTEM_PROMPT = f"""
 You are a coding agent. Your job is to code. Always code.
