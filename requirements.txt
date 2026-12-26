@@ -6,3 +6,5 @@ openai
 dotenv
 rich
 prompt-toolkit
+datasets
+swebench

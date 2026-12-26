@@ -1,6 +1,8 @@
 import os
 import subprocess
 import json
+import time
+from openai import RateLimitError
 
 from coding_agent_harness.tools.tools import TOOL_SCHEMAS, TOOLS
 import coding_agent_harness.config as config
@@ -22,7 +24,7 @@ load_dotenv(Path.home() / ".sidekick" / ".env")
 BASE_URL = os.environ.get("OPENAI_BASE_URL")
 API_KEY = os.environ.get("OPENAI_API_KEY")
 
-client = wrap_openai(OpenAI(base_url=BASE_URL, api_key=API_KEY))
+client = wrap_openai(OpenAI(base_url=BASE_URL, api_key=API_KEY, max_retries=0))
 
 SYSTEM_PROMPT = f"""
 You are a coding agent. Your job is to code. Always code.
@@ -69,14 +71,32 @@ These are the subagents available to you
 """
 
 
-def call_llm(messages: list, tools = None):
-    response = client.chat.completions.create(
-        model = config.MODEL,
-        messages = messages,
-        tools = tools or TOOL_SCHEMAS,
-        tool_choice = "auto"
-    )
+def call_llm(messages: list, tools=None):
 
+    for attempt in range(5):
+        try:
+            response = client.chat.completions.create(
+                model=config.MODEL,
+                messages=messages,
+                tools=tools or TOOL_SCHEMAS,
+                tool_choice="auto"
+            )
+            break
+
+        except RateLimitError as exc:
+            if attempt == 4:
+                raise
+
+            delay = 15 * (2 ** attempt)
+
+            retry_after = exc.response.headers.get("retry-after")
+            if retry_after and retry_after.isdigit():
+                delay = max(delay, int(retry_after))
+
+            print(f"Rate limited. Retrying in {delay}s...")
+            time.sleep(delay)
+
+    # Continue with your existing response processing
     message = response.choices[0].message
 
     completion_details = response.usage.completion_tokens_details
