@@ -136,7 +136,7 @@ def task(description: str, path: str | None = None, name: str = "explore",  read
         report = message.content or report
 
         if not message.tool_calls:
-            break
+            return report or "(finished with nothing to report.)"
 
         for tool_call in message.tool_calls:
             args = json.loads(tool_call.function.arguments)
