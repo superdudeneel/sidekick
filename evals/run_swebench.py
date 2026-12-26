@@ -14,7 +14,7 @@ RESULTS = Path("evals/results")
 RESULTS.mkdir(parents=True, exist_ok=True)
 
 MODEL_NAME = "sidekick-v1"
-TIMEOUT = 600
+TIMEOUT = 1500
 
 def command(*args, **kwargs):
     return subprocess.run(

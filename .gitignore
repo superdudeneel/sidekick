@@ -19,3 +19,7 @@ environments
 
 .idea/
 
+evals/results/
+logs/
+sidekick-*.json
+

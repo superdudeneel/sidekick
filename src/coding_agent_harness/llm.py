@@ -21,10 +21,10 @@ from langsmith.wrappers import wrap_openai
 
 load_dotenv(Path.home() / ".sidekick" / ".env")
 
-BASE_URL = os.environ.get("OPENAI_BASE_URL")
 API_KEY = os.environ.get("OPENAI_API_KEY")
+BASE_URL = os.environ.get("OPENAI_BASE_URL")
 
-client = wrap_openai(OpenAI(base_url=BASE_URL, api_key=API_KEY, max_retries=0))
+client = wrap_openai(OpenAI(api_key=API_KEY, base_url= BASE_URL, max_retries=0))
 
 SYSTEM_PROMPT = f"""
 You are a coding agent. Your job is to code. Always code.
@@ -54,6 +54,14 @@ read_skill may also read `.sidekick/skills/` in the workspace and
 `~/.sidekick/skills/`. bash starts in this directory, but it is not sandboxed:
 a command can still read or write anything the process can.
 
+Before implementing a bug fix:
+- Reproduce the reported issue.
+- Identify the root cause.
+- Inspect downstream code that consumes the affected values.
+- Implement the fix.
+- Verify the original issue and relevant edge cases.
+- Run existing regression tests.
+
 {load_global_instructions()}
 
 {load_rules()}
@@ -67,6 +75,7 @@ If a skill matches what the user wants, call read_skill first and follow it.
 
 You also have Custom Subagents available with you. Spawn them with the task tool. Spawn them at the right time, the right place...
 These are the subagents available to you
+
 {sub_agents_prompt()}
 """
 
