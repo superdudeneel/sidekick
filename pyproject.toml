@@ -30,3 +30,8 @@ build-backend = "uv_build"
 
 [tool.pyrefly]
 python-interpreter-path = ".venv/Scripts/python.exe"
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+]
