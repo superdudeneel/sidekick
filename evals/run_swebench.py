@@ -112,7 +112,7 @@ dataset = load_dataset(
 )
 
 # Reproducible pilot sample.
-tasks = dataset.shuffle(seed=42).select(range(1))
+tasks = dataset.shuffle(seed=42).select(range(5))
 
 with (
     (RESULTS / "predictions.jsonl").open("w") as predictions,

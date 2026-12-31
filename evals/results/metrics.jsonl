@@ -1,1 +1,4 @@
-{"instance_id": "sympy__sympy-17139", "agent_seconds": 122.67, "total_seconds": 128.59, "patch_size": 404, "status": "generated"}
+{"instance_id": "sympy__sympy-17139", "agent_seconds": 186.94, "total_seconds": 196.11, "patch_size": 402, "status": "generated"}
+{"instance_id": "sympy__sympy-23191", "agent_seconds": 591.41, "total_seconds": 644.79, "patch_size": 2228, "status": "generated"}
+{"instance_id": "django__django-13710", "agent_seconds": 670.07, "total_seconds": 746.45, "patch_size": 589, "status": "generated"}
+{"instance_id": "sympy__sympy-15609", "agent_seconds": 163.24, "total_seconds": 200.65, "patch_size": 526, "status": "generated"}
