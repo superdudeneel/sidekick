@@ -91,3 +91,18 @@ BASH_RULES = {
     "git clean*": "deny",
 }
 
+TOOL_PERMISSIONS = {
+    "read_file": "allow",
+    "grep": "allow",
+    "glob": "allow",
+    "read_skill": "allow",
+    "write_todos": "allow",
+    "write_file": "ask",
+    "str_replace": "ask",
+    "bash": "ask",
+    "task": "allow",
+}
+
+def check_permission(name: str, args: dict) -> str:
+    return TOOL_PERMISSIONS.get(name, "deny")
+

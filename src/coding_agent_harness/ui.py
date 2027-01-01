@@ -6,8 +6,17 @@ dicts, reads the current mode for display, and decides how they look.
 
 import json
 import re
+import sys
 from contextlib import contextmanager
 
+from prompt_toolkit import Application
+from prompt_toolkit.application import get_app
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.key_binding.bindings.focus import focus_next, focus_previous
+from prompt_toolkit.layout import Dimension, HSplit, Layout, VSplit
+from prompt_toolkit.layout.containers import HorizontalAlign
+from prompt_toolkit.styles import Style
+from prompt_toolkit.widgets import Button, Frame, Label, TextArea
 from rich.console import Console, Group
 from rich.markdown import Markdown
 from rich.padding import Padding
@@ -18,23 +27,18 @@ from rich.text import Text
 import coding_agent_harness.prompt as prompt
 import coding_agent_harness.mode as mode
 
-ACCENT = "#7aa2f7"
-TOOL = "#e0af68"
-MUTED = "#565f89"
-OK = "#9ece6a"
-ASK = "#7dcfff"
-ERR = "#f7768e"
-
-MODE_COLORS = {
-    "auto": OK,
-    "plan": TOOL,
-    "ask": ASK,
-}
+ACCENT = prompt.ACCENT
+MUTED = prompt.MUTED
+MODE_COLORS = prompt.MODE_COLORS
+OK = MODE_COLORS["auto"]
+TOOL = MODE_COLORS["plan"]
+ASK = MODE_COLORS["ask"]
+ERR = "#ff907f"
 
 MODE_HINTS = {
-    "auto": "run tools without asking",
+    "auto": "review file edits and shell commands",
     "plan": "read and propose; do not edit",
-    "ask": "confirm every write and risky command",
+    "ask": "ask questions about the codebase",
 }
 
 TODO_STYLES = {
@@ -111,6 +115,82 @@ class UI:
                 name, args = self._call_parts(call)
                 self.tool(name, args, content)
 
+    def approve(self, name: str, args: dict) -> bool:
+        """Ask for one tool call. Only explicit approval returns True."""
+        if not sys.stdin or not sys.stdin.isatty():
+            return False
+
+        if name == "write_file":
+            title = "Write file"
+            preview = f"{args['path']}\nReplaces the entire file if it exists.\n\n{args['content']}"
+        elif name == "str_replace":
+            title = "Edit file"
+            scope = "Replace ALL matches" if args.get("allow_multi_edit") else "Replace one match"
+            old = args["old_str"].replace("\n", "\n- ")
+            new = args["new_str"].replace("\n", "\n+ ")
+            preview = f"{args['path']}\n{scope}\n\n- {old}\n+ {new}"
+        elif name == "bash":
+            title = "Run shell command"
+            preview = args["command"]
+        else:
+            return False
+
+        deny = Button("Deny", handler=lambda: get_app().exit(result=False))
+        approve = Button("Approve", handler=lambda: get_app().exit(result=True))
+        # Keep the conversation visible even when the proposed edit is long.
+        rows = max(1, min(8, self.console.height // 3))
+        body = TextArea(
+            text=preview, read_only=True, scrollbar=True,
+            wrap_lines=True, height=Dimension(min=1, max=rows), dont_extend_height=True,
+        )
+        actions = KeyBindings()
+        actions.add("left")(lambda event: event.app.layout.focus(deny))
+        actions.add("right")(lambda event: event.app.layout.focus(approve))
+        buttons = VSplit(
+            [deny, approve], padding=2, align=HorizontalAlign.LEFT,
+            key_bindings=actions, height=1,
+        )
+        dialog = Frame(
+            title=f" {title} ",
+            body=HSplit([
+                body,
+                Label(" ← → select   Enter confirm   Tab focus   Esc deny", style=MUTED),
+                buttons,
+            ]),
+            width=84,
+        )
+        keys = KeyBindings()
+        keys.add("tab")(focus_next)
+        keys.add("s-tab")(focus_previous)
+
+        @keys.add("escape")
+        @keys.add("c-c")
+        @keys.add("c-d")
+        def cancel(event):
+            event.app.exit(result=False)
+
+        style = Style.from_dict({
+            "frame.label": f"bold {ACCENT}",
+            "frame.border": "#547776",
+            "text-area": f"bg:{prompt.SURFACE} {prompt.INK}",
+            "button": f"bg:#243639 {prompt.INK}",
+            "button.focused": f"bg:{ACCENT} {prompt.SURFACE} bold",
+            "scrollbar.background": f"bg:{prompt.SURFACE}",
+            "scrollbar.button": f"bg:{MUTED}",
+        })
+        app = Application(
+            layout=Layout(dialog, focused_element=deny),
+            key_bindings=keys,
+            style=style,
+            full_screen=False,
+            erase_when_done=True,
+            mouse_support=True,
+        )
+        try:
+            return app.run() is True
+        except (EOFError, KeyboardInterrupt):
+            return False
+
     def pick(self, title, rows):
         """Numbered list. Returns the chosen index, or None if cancelled."""
         self.console.print()
@@ -149,7 +229,7 @@ class UI:
             Padding(
                 Group(
                     Text("agent", style=f"bold {ACCENT}"),
-                    Padding(Markdown(text.strip()), (1, 0, 0, 0)),
+                    Padding(Markdown(text.strip(), code_theme="native"), (1, 0, 0, 0)),
                 ),
                 (1, 2, 0, 2),
             )
@@ -263,7 +343,7 @@ class UI:
         self.console.print(
             Padding(
                 Panel(
-                    Markdown(body or "Compacted."),
+                    Markdown(body or "Compacted.", code_theme="native"),
                     title=Text(
                         f"compacted · {before} → {len(messages)} messages",
                         style=f"bold {TOOL}",
@@ -290,7 +370,7 @@ class UI:
             Padding(
                 Group(
                     Text("you", style=f"bold {ACCENT}"),
-                    Padding(Markdown(text.strip()), (1, 0, 0, 0)),
+                    Padding(Markdown(text.strip(), code_theme="native"), (1, 0, 0, 0)),
                 ),
                 (1, 2, 0, 2),
             )
@@ -301,7 +381,7 @@ class UI:
         self.console.print(
             Padding(
                 Panel(
-                    Markdown(body or "Compacted."),
+                    Markdown(body or "Compacted.", code_theme="native"),
                     title=Text("summary", style=f"bold {TOOL}"),
                     title_align="left",
                     border_style=TOOL,

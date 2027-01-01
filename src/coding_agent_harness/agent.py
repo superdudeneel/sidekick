@@ -13,6 +13,7 @@ from coding_agent_harness.context import TOUCHED
 import coding_agent_harness.sessions as sessions
 import coding_agent_harness.commands as commands
 import coding_agent_harness.mode as mode
+from coding_agent_harness.permissions import TOOL_PERMISSIONS, check_permission
 
 from langsmith import traceable
 
@@ -44,7 +45,19 @@ def run_turn(messages, user_input):
             for tool_call in message.tool_calls:
                 args = json.loads(tool_call.function.arguments)
                 try:
-                    result = TOOLS[tool_call.function.name](**args)
+                    approval = check_permission(tool_call.function.name, args)
+                    if approval == "ask":
+                        approved = ui.approve(tool_call.function.name, args)
+                        approval = "allow" if approved else "deny"
+
+                    if approval == "allow":
+                        result = TOOLS[tool_call.function.name](**args)
+                    else:
+                        result = (
+                            f"Error: Permission denied for {tool_call.function.name}. "
+                            "The operation was not performed. "
+                            "Do not retry without user permission."
+                        )
                 except KeyError:
                     result = f"Error: unknown tool: {tool_call.function.name}"
                 except TypeError as exc:

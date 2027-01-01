@@ -20,25 +20,27 @@ from coding_agent_harness.home import HOME
 HISTORY = HOME / "history"
 MODE_WITH_PROMPT = {"/plan", "/ask", "/auto"}
 
+ACCENT = "#5eead4"
+MUTED = "#98abae"
+SURFACE = "#132022"
+INK = "#e6f0ee"
 MODE_COLORS = {
-    "auto": "#9ece6a",
-    "plan": "#e0af68",
-    "ask": "#7dcfff",
+    "auto": "#86d9a6",
+    "plan": "#f3bd70",
+    "ask": "#79cee1",
 }
 
 STYLE = Style.from_dict({
-    "prompt": "bold #9ece6a",
-    "prompt.auto": "bold #9ece6a",
-    "prompt.plan": "bold #e0af68",
-    "prompt.ask": "bold #7dcfff",
-    "bottom-toolbar": "bg:#1a1b26 #565f89",
-    "bottom-toolbar.mode": "bg:#1a1b26 bold #c0caf5",
-    "completion-menu.completion": "bg:#1a1b26 #c0caf5",
-    "completion-menu.completion.current": "bg:#7aa2f7 #1a1b26",
-    "completion-menu.meta.completion": "bg:#1a1b26 #565f89",
-    "completion-menu.meta.completion.current": "bg:#414868 #c0caf5",
-    "scrollbar.background": "bg:#1a1b26",
-    "scrollbar.button": "bg:#7aa2f7",
+    "prompt": f"bold {ACCENT}",
+    **{f"prompt.{name}": f"bold {color}" for name, color in MODE_COLORS.items()},
+    "bottom-toolbar": f"bg:{SURFACE} {MUTED}",
+    "bottom-toolbar bold": f"bg:{SURFACE} bold {ACCENT}",
+    "completion-menu.completion": f"bg:{SURFACE} {INK}",
+    "completion-menu.completion.current": f"bg:{ACCENT} {SURFACE} bold",
+    "completion-menu.meta.completion": f"bg:{SURFACE} {MUTED}",
+    "completion-menu.meta.completion.current": f"bg:#244442 {INK}",
+    "scrollbar.background": f"bg:{SURFACE}",
+    "scrollbar.button": f"bg:{ACCENT}",
 })
 
 bindings = KeyBindings()
