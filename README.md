@@ -1,5 +1,7 @@
 # Sidekick
 
+![Sidekick terminal screenshot](./image.png)
+
 Sidekick is a terminal coding agent that uses an OpenAI-compatible model to search a repository, edit files, run commands, and delegate work to subagents. The interactive CLI and the [SWE-bench runner](#swe-bench-lite) share the same `run_turn()` loop.
 
 [Quick start](#quick-start) · [Commands](#commands-and-sessions) · [Tracing](#langsmith-tracing) · [Evaluations](#swe-bench-lite) · [Tools](#tools)
