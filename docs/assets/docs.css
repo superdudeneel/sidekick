@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fafbf8;
+  --ink: #162b32;
+  --muted: #48606a;
+  --link: #006854;
+  --line: #ccd9d5;
+  --wash: #e5f2eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101b20;
+    --ink: #e1eeea;
+    --muted: #aec4c9;
+    --link: #78e3bd;
+    --line: #344950;
+    --wash: #1b3434;
+  }
+}
+body { margin: auto; padding: 0 5vw; max-width: 68rem; background: var(--paper); color: var(--ink); font: 1.04rem/1.65 system-ui, sans-serif; }
+a { color: var(--link); text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 2px; }
+.skip { position: absolute; top: -5rem; background: var(--paper); }
+.skip:focus { top: 0; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 0; border-bottom: 1px solid var(--line); }
+.brand { color: var(--ink); font-size: 1.35rem; font-weight: 750; text-decoration: none; }
+.brand span { background: #163535; color: #91f4cb; padding: .3rem .45rem; border-radius: .4rem; font: bold 1.1rem monospace; }
+.shell { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: 5vw; padding: 3rem 0; }
+nav { position: sticky; top: 1rem; align-self: start; }
+nav a { display: block; padding: .5rem .8rem; color: var(--muted); font-size: .95rem; text-decoration: none; border-radius: .4rem; }
+nav a:hover, nav [aria-current] { background: var(--wash); color: var(--link); }
+nav [aria-current] { font-weight: bold; }
+main { overflow-wrap: anywhere; }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -.035em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0; }
+h2 { margin: 2rem 0 .7rem; }
+.lead { color: var(--muted); font-size: 1.18rem; }
+code { background: var(--wash); padding: .1em .25em; border-radius: .25rem; font-size: .92em; }
+pre { background: #132931; color: #def9eb; padding: 1rem; overflow: auto; border-radius: .55rem; }
+pre code { background: transparent; padding: 0; }
+blockquote { margin: 1.6rem 0; padding: .1rem 1rem; background: var(--wash); border-left: .25rem solid var(--link); }
+table { border-collapse: collapse; display: block; overflow: auto; }
+th, td { text-align: left; vertical-align: top; padding: .6rem; border-bottom: 1px solid var(--line); }
+footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; font-size: .9rem; }
+@media (max-width: 48rem) {
+  .shell { display: block; padding: 1rem 0; }
+  nav { display: flex; flex-wrap: wrap; position: static; margin-bottom: 2rem; }
+  nav a { padding: .3rem .55rem; }
+}

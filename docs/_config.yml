@@ -1,0 +1,18 @@
+title: Sidekick
+baseurl: /sidekick
+url: https://superdudeneel.github.io
+repo_url: https://github.com/superdudeneel/sidekick
+markdown: kramdown
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+navigation:
+  - [Overview, /]
+  - [Quick start, /quickstart.html]
+  - [Working in the CLI, /cli.html]
+  - [Project instructions, /customize.html]
+  - [Agent architecture, /architecture.html]
+  - [Testing and tracing, /testing.html]
+  - [SWE-bench Lite, /evals.html]

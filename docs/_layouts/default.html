@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title | escape }} · {{ site.title }}</title>
+  <meta name="description" content="{{ page.description | escape }}">
+  <link rel="stylesheet" href="{{ '/assets/docs.css' | relative_url }}">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <a class="brand" href="{{ '/' | relative_url }}"><span aria-hidden="true">&gt;_</span> Sidekick</a>
+    <a href="{{ site.repo_url }}">GitHub ↗</a>
+  </header>
+  <div class="shell">
+    <nav aria-label="Documentation">
+      {% for item in site.navigation %}
+      <a href="{{ item[1] | relative_url }}"{% if page.url == item[1] %} aria-current="page"{% endif %}>{{ item[0] }}</a>
+      {% endfor %}
+    </nav>
+    <main id="content">
+      <h1>{{ page.title | escape }}</h1>
+      <p class="lead">{{ page.description | escape }}</p>
+      {{ content }}
+      <footer><a href="{{ site.repo_url }}/blob/main/docs/{{ page.path }}">View page source</a></footer>
+    </main>
+  </div>
+</body>
+</html>
