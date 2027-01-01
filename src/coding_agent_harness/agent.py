@@ -1,3 +1,4 @@
+from coding_agent_harness.hooks import run_hook
 from coding_agent_harness.compact import compact, needed
 from coding_agent_harness import history
 import json
@@ -44,27 +45,34 @@ def run_turn(messages, user_input):
 
             for tool_call in message.tool_calls:
                 args = json.loads(tool_call.function.arguments)
-                try:
-                    approval = check_permission(tool_call.function.name, args)
-                    if approval == "ask":
-                        approved = ui.approve(tool_call.function.name, args)
-                        approval = "allow" if approved else "deny"
 
-                    if approval == "allow":
-                        result = TOOLS[tool_call.function.name](**args)
-                    else:
-                        result = (
-                            f"Error: Permission denied for {tool_call.function.name}. "
-                            "The operation was not performed. "
-                            "Do not retry without user permission."
-                        )
-                except KeyError:
-                    result = f"Error: unknown tool: {tool_call.function.name}"
-                except TypeError as exc:
-                    result = f"Error: invalid arguments for {tool_call.function.name}: {exc}"
-                except Exception as exc:
-                    result = f"Error: {tool_call.function.name} failed: {type(exc).__name__}: {exc}"
-                    
+                blocked = run_hook("PreToolUse", tool_call.function.name, args)
+                
+                if blocked is not None:
+                    result = f"Error: Blocked by hook. {blocked}"
+
+                else:
+                    try:
+                        approval = check_permission(tool_call.function.name, args)
+                        if approval == "ask":
+                            approved = ui.approve(tool_call.function.name, args)
+                            approval = "allow" if approved else "deny"
+
+                        if approval == "allow":
+                            result = TOOLS[tool_call.function.name](**args)
+                        else:
+                            result = (
+                                f"Error: Permission denied for {tool_call.function.name}. "
+                                "The operation was not performed. "
+                                "Do not retry without user permission."
+                            )
+                    except KeyError:
+                        result = f"Error: unknown tool: {tool_call.function.name}"
+                    except TypeError as exc:
+                        result = f"Error: invalid arguments for {tool_call.function.name}: {exc}"
+                    except Exception as exc:
+                        result = f"Error: {tool_call.function.name} failed: {type(exc).__name__}: {exc}"
+                        
                 ui.tool(tool_call.function.name, args, result)
 
                 spills_before = len(history.SPILLS)
