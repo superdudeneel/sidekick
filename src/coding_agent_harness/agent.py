@@ -1,4 +1,4 @@
-from coding_agent_harness.hooks import run_hook
+from coding_agent_harness.hooks import run_pre_hook, run_post_hooks
 from coding_agent_harness.compact import compact, needed
 from coding_agent_harness import history
 import json
@@ -46,7 +46,7 @@ def run_turn(messages, user_input):
             for tool_call in message.tool_calls:
                 args = json.loads(tool_call.function.arguments)
 
-                blocked = run_hook("PreToolUse", tool_call.function.name, args)
+                blocked = run_pre_hook("PreToolUse", tool_call.function.name, args)
                 
                 if blocked is not None:
                     result = f"Error: Blocked by hook. {blocked}"
@@ -60,7 +60,14 @@ def run_turn(messages, user_input):
 
                         if approval == "allow":
                             result = TOOLS[tool_call.function.name](**args)
-                        else:
+
+                            if not result.startswith("Error: "):
+                                feedback = run_post_hooks(tool_call.function.name, args, result)
+
+                                if feedback:
+                                    result += "\n\n[PostToolUse]\n"
+                                    result += "\n".join(feedback)
+                        else:   
                             result = (
                                 f"Error: Permission denied for {tool_call.function.name}. "
                                 "The operation was not performed. "
